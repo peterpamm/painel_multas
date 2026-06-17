@@ -15,6 +15,11 @@ interface TratativaFormProps {
   onSuccess: () => void
 }
 
+function getCurrentMonth(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaFormProps) {
   const { user } = useAuth()
   const { toast } = useToast()
@@ -62,7 +67,13 @@ export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaF
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label>Novo status</Label>
-        <Select value={status} onValueChange={setStatus}>
+        <Select
+          value={status}
+          onValueChange={v => {
+            setStatus(v)
+            if (v === 'cobrar_ambev' && !mesOc) setMesOc(getCurrentMonth())
+          }}
+        >
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
