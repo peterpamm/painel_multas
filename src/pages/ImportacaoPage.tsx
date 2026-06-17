@@ -150,8 +150,10 @@ export function ImportacaoPage() {
       if (impErr) throw new Error(impErr.message)
 
       for (let i = 0; i < rowsToImport.length; i += BATCH_SIZE) {
-        const batch = rowsToImport.slice(i, i + BATCH_SIZE).map(r => ({ ...r, importacao_id: imp.id, status: 'pendente' }))
-        const { error } = await supabase.from('multas').upsert(batch, { onConflict: 'ait', ignoreDuplicates: true })
+        // status NÃO entra no payload: em inserts novos usa o default ('pendente');
+        // em updates (AIT já existente) preserva o status/tratativa já registrados.
+        const batch = rowsToImport.slice(i, i + BATCH_SIZE).map(r => ({ ...r, importacao_id: imp.id }))
+        const { error } = await supabase.from('multas').upsert(batch, { onConflict: 'ait', ignoreDuplicates: false })
         if (error) throw new Error(error.message)
         setProgress(Math.round(((i + batch.length) / rowsToImport.length) * 100))
       }
@@ -272,7 +274,7 @@ export function ImportacaoPage() {
                 </div>
                 <div className="rounded-lg bg-gray-50 p-4 text-center">
                   <div className="text-3xl font-bold text-gray-500">{summary.ignoradas}</div>
-                  <div className="text-sm text-gray-400">já existiam</div>
+                  <div className="text-sm text-gray-400">atualizadas</div>
                 </div>
               </div>
             )}
