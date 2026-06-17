@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { Search, X, Download, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -9,9 +9,11 @@ import type { MultasFilter } from '@/types'
 interface MultasFiltersProps {
   value: MultasFilter
   onChange: (f: MultasFilter) => void
+  onExport: () => void
+  exporting?: boolean
 }
 
-export function MultasFilters({ value, onChange }: MultasFiltersProps) {
+export function MultasFilters({ value, onChange, onExport, exporting }: MultasFiltersProps) {
   const [local, setLocal] = useState<MultasFilter>(value)
 
   function handleStatusChange(v: string) {
@@ -149,6 +151,11 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
           Limpar
         </Button>
       )}
+
+      <Button onClick={onExport} size="sm" variant="outline" className="h-9 gap-2 ml-auto" disabled={exporting}>
+        {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+        Exportar Excel
+      </Button>
     </div>
   )
 }

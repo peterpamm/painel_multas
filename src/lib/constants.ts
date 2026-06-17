@@ -23,6 +23,7 @@ export const MULTAS_COL = {
   VALOR:      'VALOR',
   URL_BOLETO: 'URL BOLETO',
   URL_NP:     'URL NP',
+  DESCONTO_SNE: 'DESCONTO SNE',
 } as const
 
 // Nomes de coluna no notificacoes.xlsx (Smartech) — mesma lógica, URL NA em vez de URL NP
@@ -39,6 +40,7 @@ export const NOTIF_COL = {
   VALOR:      'VALOR',
   URL_BOLETO: 'URL BOLETO',
   URL_NP:     'URL NA',
+  DESCONTO_SNE: 'DESCONTO SNE',
 } as const
 
 // Índices 0-based para placas_MM_AAAA.xlsx (PLACA, FILIAL)

@@ -89,6 +89,7 @@ export function TratatvaPage() {
                   <div><dt className="text-muted-foreground">Unidade</dt><dd>{multa.unidade ?? '—'}</dd></div>
                   <div><dt className="text-muted-foreground">Data da infração</dt><dd>{formatDate(multa.data_infracao)}</dd></div>
                   <div><dt className="text-muted-foreground">Valor</dt><dd className="font-semibold">{formatCurrency(multa.valor)}</dd></div>
+                  <div><dt className="text-muted-foreground">Desconto SNE</dt><dd>{multa.desconto_sne ?? '—'}</dd></div>
                   <div className="col-span-2">
                     <dt className="text-muted-foreground">Descrição</dt>
                     <dd className="flex items-center gap-2 flex-wrap">

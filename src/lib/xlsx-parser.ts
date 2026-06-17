@@ -16,6 +16,7 @@ export interface ParsedMulta {
   url_boleto: string | null
   url_np: string | null
   originaria: string | null
+  desconto_sne: string | null
   tipo: 'multa' | 'notificacao'
 }
 
@@ -115,6 +116,7 @@ async function parseInfracoesXlsx(
       url_boleto:     toStr(r[C.URL_BOLETO]) || null,
       url_np:         toStr(r[C.URL_NP]) || null,
       originaria:     toStr(r[C.ORIGINARIA]) || null,
+      desconto_sne:   toStr(r[C.DESCONTO_SNE]) || null,
       tipo,
     })
   }

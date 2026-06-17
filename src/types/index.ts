@@ -13,6 +13,7 @@ export interface Multa {
   url_boleto: string | null
   url_np: string | null
   originaria: string | null
+  desconto_sne: string | null
   tipo: 'multa' | 'notificacao'
   status: string
   importacao_id: string | null

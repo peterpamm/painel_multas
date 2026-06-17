@@ -1,8 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useMultas } from '@/hooks/useMultas'
+import { useMultas, fetchAllMultas } from '@/hooks/useMultas'
 import { MultasFilters } from '@/components/multas/MultasFilters'
 import { MultasTable } from '@/components/multas/MultasTable'
+import { exportMultasToXlsx } from '@/lib/export-xlsx'
+import { Toaster } from '@/components/ui/toaster'
+import { useToast } from '@/components/ui/use-toast'
 import type { MultasFilter } from '@/types'
 
 function filtersFromParams(params: URLSearchParams): MultasFilter {
@@ -37,6 +40,8 @@ function filtersToParams(filters: MultasFilter, page: number): URLSearchParams {
 
 export function MultasPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { toast } = useToast()
+  const [exporting, setExporting] = useState(false)
 
   const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
   const page    = parseInt(searchParams.get('page') ?? '0', 10)
@@ -51,9 +56,26 @@ export function MultasPage() {
     setSearchParams(filtersToParams(filters, p), { replace: true })
   }
 
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const rows = await fetchAllMultas(filters)
+      if (rows.length === 0) {
+        toast({ title: 'Nada para exportar', description: 'Nenhuma multa encontrada com os filtros atuais.', variant: 'destructive' })
+        return
+      }
+      const dataStr = new Date().toISOString().slice(0, 10)
+      exportMultasToXlsx(rows, `multas_${dataStr}.xlsx`)
+    } catch (err) {
+      toast({ title: 'Erro ao exportar', description: String(err), variant: 'destructive' })
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <MultasFilters value={filters} onChange={handleFiltersChange} />
+      <MultasFilters value={filters} onChange={handleFiltersChange} onExport={handleExport} exporting={exporting} />
       <MultasTable
         data={data}
         total={total}
@@ -61,6 +83,7 @@ export function MultasPage() {
         loading={loading}
         onPageChange={handlePageChange}
       />
+      <Toaster />
     </div>
   )
 }
