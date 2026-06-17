@@ -1,0 +1,46 @@
+import { type ClassValue, clsx } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export function formatCurrency(value: number | null | undefined): string {
+  if (value == null) return '—'
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value)
+}
+
+export function formatDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return '—'
+  const [year, month, day] = dateStr.split('-')
+  return `${day}/${month}/${year}`
+}
+
+export function excelSerialToISO(serial: unknown): string | null {
+  if (!serial) return null
+
+  // Se já for Date (openpyxl parseou)
+  if (serial instanceof Date) {
+    return serial.toISOString().split('T')[0]
+  }
+
+  // Se for string de data
+  if (typeof serial === 'string') {
+    const parsed = new Date(serial)
+    if (!isNaN(parsed.getTime())) {
+      return parsed.toISOString().split('T')[0]
+    }
+  }
+
+  // Se for número serial do Excel
+  if (typeof serial === 'number' && serial >= 1) {
+    const epoch = new Date(Date.UTC(1899, 11, 30))
+    const date = new Date(epoch.getTime() + serial * 86400000)
+    return date.toISOString().split('T')[0]
+  }
+
+  return null
+}

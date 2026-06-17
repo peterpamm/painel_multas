@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Read(//c/Users/LOG20/Documents/Learning/Python/Automacoes/multas_automation/**)",
+      "Bash(python -c ' *)"
+    ]
+  }
+}

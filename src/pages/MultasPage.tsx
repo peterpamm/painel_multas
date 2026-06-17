@@ -1,0 +1,66 @@
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useMultas } from '@/hooks/useMultas'
+import { MultasFilters } from '@/components/multas/MultasFilters'
+import { MultasTable } from '@/components/multas/MultasTable'
+import type { MultasFilter } from '@/types'
+
+function filtersFromParams(params: URLSearchParams): MultasFilter {
+  const f: MultasFilter = {}
+  if (params.get('unidade'))    f.unidade    = params.get('unidade')!
+  if (params.get('placa'))      f.placa      = params.get('placa')!
+  if (params.get('ait'))        f.ait        = params.get('ait')!
+  if (params.get('status'))     f.status     = params.get('status')!
+  if (params.get('dateFrom'))   f.dateFrom   = params.get('dateFrom')!
+  if (params.get('dateTo'))     f.dateTo     = params.get('dateTo')!
+  if (params.get('mes_oc'))     f.mes_oc     = params.get('mes_oc')!
+  if (params.get('colaborador'))f.colaborador= params.get('colaborador')!
+  const cob = params.get('cobertura_ambev')
+  if (cob === 'paga' || cob === 'validacao' || cob === 'nao_paga') f.cobertura_ambev = cob
+  return f
+}
+
+function filtersToParams(filters: MultasFilter, page: number): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.unidade)         params.set('unidade',         filters.unidade)
+  if (filters.placa)           params.set('placa',           filters.placa)
+  if (filters.ait)             params.set('ait',             filters.ait)
+  if (filters.status)          params.set('status',          filters.status)
+  if (filters.dateFrom)        params.set('dateFrom',        filters.dateFrom)
+  if (filters.dateTo)          params.set('dateTo',          filters.dateTo)
+  if (filters.mes_oc)          params.set('mes_oc',          filters.mes_oc)
+  if (filters.colaborador)     params.set('colaborador',     filters.colaborador)
+  if (filters.cobertura_ambev) params.set('cobertura_ambev', filters.cobertura_ambev)
+  if (page > 0)                params.set('page',            String(page))
+  return params
+}
+
+export function MultasPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
+  const page    = parseInt(searchParams.get('page') ?? '0', 10)
+
+  const { data, total, loading } = useMultas(filters, page)
+
+  function handleFiltersChange(f: MultasFilter) {
+    setSearchParams(filtersToParams(f, 0), { replace: true })
+  }
+
+  function handlePageChange(p: number) {
+    setSearchParams(filtersToParams(filters, p), { replace: true })
+  }
+
+  return (
+    <div className="space-y-4">
+      <MultasFilters value={filters} onChange={handleFiltersChange} />
+      <MultasTable
+        data={data}
+        total={total}
+        page={page}
+        loading={loading}
+        onPageChange={handlePageChange}
+      />
+    </div>
+  )
+}
