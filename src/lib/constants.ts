@@ -8,38 +8,37 @@ export const STATUS_OPTIONS = [
 
 export type StatusValue = (typeof STATUS_OPTIONS)[number]['value']
 
-// Índices 0-based das colunas no multas.xlsx (Smartech)
+// Nomes de coluna (normalizados, sem acento) no multas.xlsx (Smartech)
+// Lidos por NOME — resistente a mudança de posição/quantidade de colunas entre exportações
 export const MULTAS_COL = {
-  PAGO:          4,   // E
-  FROTA:         12,  // M  → unidade
-  PLACA:         13,  // N
-  AIT:           15,  // P
-  ORIGINARIA:    17,  // R
-  DATA:          18,  // S  (serial Excel)
-  LOCAL:         20,  // U
-  MUNICIPIO:     21,  // V
-  UF:            22,  // W
-  DESCRICAO:     23,  // X
-  VALOR:         24,  // Y
-  URL_BOLETO:    28,  // AC
-  URL_NP:        29,  // AD
+  PAGO:       'PAGO',
+  PLACA:      'PLACA',
+  AIT:        'AIT',
+  ORIGINARIA: 'ORIGINARIA',
+  DATA:       'DATA',
+  LOCAL:      'LOCAL',
+  MUNICIPIO:  'MUNICIPIO',
+  UF:         'UF',
+  DESCRICAO:  'DESCRICAO',
+  VALOR:      'VALOR',
+  URL_BOLETO: 'URL BOLETO',
+  URL_NP:     'URL NP',
 } as const
 
-// Índices 0-based das colunas no notificacoes.xlsx (Smartech)
+// Nomes de coluna no notificacoes.xlsx (Smartech) — mesma lógica, URL NA em vez de URL NP
 export const NOTIF_COL = {
-  PAGO:       2,   // C
-  FROTA:      12,  // M  → unidade
-  PLACA:      13,  // N
-  AIT:        15,  // P
-  ORIGINARIA: 16,  // Q
-  DATA:       17,  // R  (serial Excel)
-  LOCAL:      19,  // T
-  MUNICIPIO:  20,  // U
-  UF:         21,  // V
-  DESCRICAO:  22,  // W
-  VALOR:      25,  // Z
-  URL_BOLETO: 29,  // AD
-  URL_NP:     30,  // AE (URL NA)
+  PAGO:       'PAGO',
+  PLACA:      'PLACA',
+  AIT:        'AIT',
+  ORIGINARIA: 'ORIGINARIA',
+  DATA:       'DATA',
+  LOCAL:      'LOCAL',
+  MUNICIPIO:  'MUNICIPIO',
+  UF:         'UF',
+  DESCRICAO:  'DESCRICAO',
+  VALOR:      'VALOR',
+  URL_BOLETO: 'URL BOLETO',
+  URL_NP:     'URL NA',
 } as const
 
 // Índices 0-based para placas_MM_AAAA.xlsx (PLACA, FILIAL)

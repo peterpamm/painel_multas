@@ -46,9 +46,53 @@ function toVal(v: unknown) {
   return typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')) || 0
 }
 
-export async function parseMultasXlsx(file: File): Promise<ParseResult> {
+// Remove acentos e normaliza maiúsculas — torna a comparação de nome de coluna resistente
+// a "MUNICÍPIO" vs "MUNICIPIO", "ORIGINÁRIA" vs "ORIGINARIA", etc.
+const DIACRITICS_RE = new RegExp('[̀-ͯ]', 'g')
+function normalizeHeader(s: unknown): string {
+  return toStr(s)
+    .normalize('NFD')
+    .replace(DIACRITICS_RE, '')
+    .toUpperCase()
+}
+
+function buildHeaderIndex(headerRow: unknown[]): Record<string, number> {
+  const map: Record<string, number> = {}
+  headerRow.forEach((h, i) => {
+    const key = normalizeHeader(h)
+    if (key) map[key] = i
+  })
+  return map
+}
+
+function resolveColumns<T extends Record<string, string>>(
+  headerIndex: Record<string, number>,
+  colNames: T,
+): Record<keyof T, number> {
+  const resolved = {} as Record<keyof T, number>
+  const missing: string[] = []
+  for (const key in colNames) {
+    const idx = headerIndex[normalizeHeader(colNames[key])]
+    if (idx === undefined) missing.push(colNames[key])
+    else resolved[key] = idx
+  }
+  if (missing.length > 0) {
+    throw new Error(`Coluna(s) não encontrada(s) no arquivo: ${missing.join(', ')}`)
+  }
+  return resolved
+}
+
+async function parseInfracoesXlsx(
+  file: File,
+  colNames: typeof MULTAS_COL | typeof NOTIF_COL,
+  tipo: 'multa' | 'notificacao',
+): Promise<ParseResult> {
   const raw = parseSheet(await readBuffer(file))
-  const C = MULTAS_COL
+  if (raw.length === 0) return { rows: [], skipped: 0, fileName: file.name }
+
+  const headerIndex = buildHeaderIndex(raw[0] as unknown[])
+  const C = resolveColumns(headerIndex, colNames)
+
   const rows: ParsedMulta[] = []
   let skipped = 0
 
@@ -71,43 +115,19 @@ export async function parseMultasXlsx(file: File): Promise<ParseResult> {
       url_boleto:     toStr(r[C.URL_BOLETO]) || null,
       url_np:         toStr(r[C.URL_NP]) || null,
       originaria:     toStr(r[C.ORIGINARIA]) || null,
-      tipo:           'multa',
+      tipo,
     })
   }
 
   return { rows, skipped, fileName: file.name }
 }
 
+export async function parseMultasXlsx(file: File): Promise<ParseResult> {
+  return parseInfracoesXlsx(file, MULTAS_COL, 'multa')
+}
+
 export async function parseNotificacoesXlsx(file: File): Promise<ParseResult> {
-  const raw = parseSheet(await readBuffer(file))
-  const C = NOTIF_COL
-  const rows: ParsedMulta[] = []
-  let skipped = 0
-
-  for (let i = 1; i < raw.length; i++) {
-    const r = raw[i]
-    const ait = toStr(r[C.AIT])
-    if (!ait || ait === 'undefined') { skipped++; continue }
-
-    rows.push({
-      ait,
-      unidade:        null, // determinado via historico_placas
-      placa:          toStr(r[C.PLACA]).toUpperCase(),
-      data_infracao:  excelSerialToISO(r[C.DATA]),
-      valor:          toVal(r[C.VALOR]),
-      descricao:      toStr(r[C.DESCRICAO]),
-      municipio:      toStr(r[C.MUNICIPIO]),
-      uf:             toStr(r[C.UF]),
-      local_infracao: toStr(r[C.LOCAL]),
-      pago:           toStr(r[C.PAGO]).toUpperCase() === 'SIM',
-      url_boleto:     toStr(r[C.URL_BOLETO]) || null,
-      url_np:         toStr(r[C.URL_NP]) || null,
-      originaria:     toStr(r[C.ORIGINARIA]) || null,
-      tipo:           'notificacao',
-    })
-  }
-
-  return { rows, skipped, fileName: file.name }
+  return parseInfracoesXlsx(file, NOTIF_COL, 'notificacao')
 }
 
 // Extrai competencia YYYY-MM do nome do arquivo (ex: placas_03_2026.xlsx → 2026-03)
