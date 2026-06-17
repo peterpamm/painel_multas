@@ -40,8 +40,8 @@ export function StatusChart({ data }: StatusChartProps) {
           ))}
         </Pie>
         <Tooltip
-          formatter={(value: number, name: string, props: { payload: { valor: number } }) => [
-            `${value} multas — ${formatCurrency(props.payload.valor)}`,
+          formatter={(value: number, name: string, props) => [
+            `${value} multas — ${formatCurrency((props?.payload as { valor?: number })?.valor ?? 0)}`,
             name,
           ]}
         />
