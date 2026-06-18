@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMultas, fetchAllMultas } from '@/hooks/useMultas'
 import { MultasFilters } from '@/components/multas/MultasFilters'
 import { MultasTable } from '@/components/multas/MultasTable'
+import { MultaDetailPanel } from '@/components/multas/MultaDetailPanel'
 import { exportMultasToXlsx } from '@/lib/export-xlsx'
 import { Toaster } from '@/components/ui/toaster'
 import { useToast } from '@/components/ui/use-toast'
@@ -43,17 +44,51 @@ export function MultasPage() {
   const { toast } = useToast()
   const [exporting, setExporting] = useState(false)
 
-  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
-  const page    = parseInt(searchParams.get('page') ?? '0', 10)
+  // Dependências individuais (não o objeto searchParams inteiro) para não recriar `filters`
+  // — e disparar refetch da lista — só porque a seleção (`selected`) mudou.
+  const filters = useMemo(() => filtersFromParams(searchParams), [
+    searchParams.get('unidade'),
+    searchParams.get('placa'),
+    searchParams.get('ait'),
+    searchParams.get('status'),
+    searchParams.get('dateFrom'),
+    searchParams.get('dateTo'),
+    searchParams.get('mes_oc'),
+    searchParams.get('colaborador'),
+    searchParams.get('cobertura_ambev'),
+  ])
+  const page = parseInt(searchParams.get('page') ?? '0', 10)
+  const selectedAit = searchParams.get('selected')
 
-  const { data, total, loading } = useMultas(filters, page)
+  const { data, total, loading, refetch } = useMultas(filters, page)
 
   function handleFiltersChange(f: MultasFilter) {
-    setSearchParams(filtersToParams(f, 0), { replace: true })
+    const params = filtersToParams(f, 0)
+    if (selectedAit) params.set('selected', selectedAit)
+    setSearchParams(params, { replace: true })
   }
 
   function handlePageChange(p: number) {
-    setSearchParams(filtersToParams(filters, p), { replace: true })
+    const params = filtersToParams(filters, p)
+    if (selectedAit) params.set('selected', selectedAit)
+    setSearchParams(params, { replace: true })
+  }
+
+  function handleSelect(ait: string) {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (next.get('selected') === ait) next.delete('selected')
+      else next.set('selected', ait)
+      return next
+    }, { replace: true })
+  }
+
+  function handleCloseDetail() {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('selected')
+      return next
+    }, { replace: true })
   }
 
   async function handleExport() {
@@ -76,13 +111,24 @@ export function MultasPage() {
   return (
     <div className="space-y-4">
       <MultasFilters value={filters} onChange={handleFiltersChange} onExport={handleExport} exporting={exporting} />
-      <MultasTable
-        data={data}
-        total={total}
-        page={page}
-        loading={loading}
-        onPageChange={handlePageChange}
-      />
+      <div className="flex flex-col lg:flex-row gap-4 items-start">
+        <div className={selectedAit ? 'w-full lg:w-1/2' : 'w-full'}>
+          <MultasTable
+            data={data}
+            total={total}
+            page={page}
+            loading={loading}
+            onPageChange={handlePageChange}
+            selectedAit={selectedAit}
+            onSelect={handleSelect}
+          />
+        </div>
+        {selectedAit && (
+          <div className="w-full lg:w-1/2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-160px)] overflow-y-auto">
+            <MultaDetailPanel ait={selectedAit} onClose={handleCloseDetail} onUpdated={refetch} />
+          </div>
+        )}
+      </div>
       <Toaster />
     </div>
   )

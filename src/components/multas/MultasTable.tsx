@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -6,7 +5,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from './StatusBadge'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { PAGE_SIZE } from '@/lib/constants'
 import type { Multa } from '@/types'
 
@@ -16,10 +15,11 @@ interface MultasTableProps {
   page: number
   loading: boolean
   onPageChange: (p: number) => void
+  selectedAit?: string | null
+  onSelect: (ait: string) => void
 }
 
-export function MultasTable({ data, total, page, loading, onPageChange }: MultasTableProps) {
-  const navigate = useNavigate()
+export function MultasTable({ data, total, page, loading, onPageChange, selectedAit, onSelect }: MultasTableProps) {
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
@@ -56,8 +56,11 @@ export function MultasTable({ data, total, page, loading, onPageChange }: Multas
                 : data.map(multa => (
                   <TableRow
                     key={multa.id}
-                    className="cursor-pointer"
-                    onClick={() => navigate(`/multas/${encodeURIComponent(multa.ait)}`)}
+                    className={cn(
+                      'cursor-pointer',
+                      selectedAit === multa.ait && 'bg-primary/10 hover:bg-primary/15',
+                    )}
+                    onClick={() => onSelect(multa.ait)}
                   >
                     <TableCell className="font-mono text-xs">{multa.ait}</TableCell>
                     <TableCell className="font-mono">{multa.placa}</TableCell>
