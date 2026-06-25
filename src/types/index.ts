@@ -17,6 +17,7 @@ export interface Multa {
   tipo: 'multa' | 'notificacao'
   status: string
   importacao_id: string | null
+  unidade_origem: string | null
   created_at: string
   updated_at: string
 }
@@ -31,6 +32,8 @@ export interface Tratativa {
   usuario_email: string | null
   mes_oc: string | null
   colaborador: string | null
+  unidade_anterior: string | null
+  unidade_nova: string | null
   created_at: string
 }
 

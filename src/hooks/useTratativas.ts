@@ -53,3 +53,65 @@ export async function createTratativa(
 
   return { error: null }
 }
+
+const BULK_CHUNK = 500
+
+export async function createTratativasBulk(
+  aits: string[],
+  statusNovo: string,
+  observacao: string,
+  usuarioId: string,
+  usuarioEmail: string,
+  mesOc?: string,
+  colaborador?: string,
+): Promise<{ error: string | null }> {
+  // status_anterior precisa refletir o status de CADA multa antes da mudança, não um valor fixo
+  const statusMap = new Map<string, string>()
+  for (let i = 0; i < aits.length; i += BULK_CHUNK) {
+    const chunk = aits.slice(i, i + BULK_CHUNK)
+    const { data, error } = await supabase.from('multas').select('ait, status').in('ait', chunk)
+    if (error) return { error: error.message }
+    for (const row of data ?? []) statusMap.set(row.ait, row.status)
+  }
+
+  const tratativasRows = aits.map(ait => ({
+    multa_ait: ait,
+    status_anterior: statusMap.get(ait) ?? 'pendente',
+    status_novo: statusNovo,
+    observacao: observacao || null,
+    usuario_id: usuarioId,
+    usuario_email: usuarioEmail,
+    mes_oc: mesOc || null,
+    colaborador: colaborador || null,
+  }))
+
+  for (let i = 0; i < tratativasRows.length; i += BULK_CHUNK) {
+    const { error } = await supabase.from('tratativas').insert(tratativasRows.slice(i, i + BULK_CHUNK))
+    if (error) return { error: error.message }
+  }
+
+  for (let i = 0; i < aits.length; i += BULK_CHUNK) {
+    const chunk = aits.slice(i, i + BULK_CHUNK)
+    const { error } = await supabase.from('multas').update({ status: statusNovo }).in('ait', chunk)
+    if (error) return { error: error.message }
+  }
+
+  return { error: null }
+}
+
+export async function transferirMulta(
+  ait: string,
+  novaUnidade: string,
+  observacao: string,
+  usuarioId: string,
+  usuarioEmail: string,
+): Promise<{ error: string | null }> {
+  const { error } = await supabase.rpc('transferir_multa', {
+    p_ait: ait,
+    p_nova_unidade: novaUnidade,
+    p_observacao: observacao || null,
+    p_usuario_id: usuarioId,
+    p_usuario_email: usuarioEmail,
+  })
+  return { error: error?.message ?? null }
+}

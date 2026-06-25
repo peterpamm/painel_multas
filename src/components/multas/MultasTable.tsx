@@ -17,10 +17,17 @@ interface MultasTableProps {
   onPageChange: (p: number) => void
   selectedAit?: string | null
   onSelect: (ait: string) => void
+  selectedAits: Set<string>
+  onToggleAit: (ait: string) => void
+  onToggleAllOnPage: () => void
 }
 
-export function MultasTable({ data, total, page, loading, onPageChange, selectedAit, onSelect }: MultasTableProps) {
+export function MultasTable({
+  data, total, page, loading, onPageChange, selectedAit, onSelect,
+  selectedAits, onToggleAit, onToggleAllOnPage,
+}: MultasTableProps) {
   const totalPages = Math.ceil(total / PAGE_SIZE)
+  const allOnPageSelected = data.length > 0 && data.every(m => selectedAits.has(m.ait))
 
   return (
     <div className="space-y-4">
@@ -28,6 +35,15 @@ export function MultasTable({ data, total, page, loading, onPageChange, selected
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-8">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={allOnPageSelected}
+                  onChange={onToggleAllOnPage}
+                  disabled={data.length === 0}
+                />
+              </TableHead>
               <TableHead>AIT</TableHead>
               <TableHead>Placa</TableHead>
               <TableHead>Unidade</TableHead>
@@ -40,7 +56,7 @@ export function MultasTable({ data, total, page, loading, onPageChange, selected
             {loading
               ? Array.from({ length: 10 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 6 }).map((_, j) => (
+                  {Array.from({ length: 7 }).map((_, j) => (
                     <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
                   ))}
                 </TableRow>
@@ -48,7 +64,7 @@ export function MultasTable({ data, total, page, loading, onPageChange, selected
               : data.length === 0
                 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                       Nenhuma multa encontrada
                     </TableCell>
                   </TableRow>
@@ -62,6 +78,14 @@ export function MultasTable({ data, total, page, loading, onPageChange, selected
                     )}
                     onClick={() => onSelect(multa.ait)}
                   >
+                    <TableCell onClick={e => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={selectedAits.has(multa.ait)}
+                        onChange={() => onToggleAit(multa.ait)}
+                      />
+                    </TableCell>
                     <TableCell className="font-mono text-xs">{multa.ait}</TableCell>
                     <TableCell className="font-mono">{multa.placa}</TableCell>
                     <TableCell className="max-w-[200px] truncate text-sm">{multa.unidade ?? '—'}</TableCell>

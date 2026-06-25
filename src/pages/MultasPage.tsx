@@ -4,6 +4,7 @@ import { useMultas, fetchAllMultas } from '@/hooks/useMultas'
 import { MultasFilters } from '@/components/multas/MultasFilters'
 import { MultasTable } from '@/components/multas/MultasTable'
 import { MultaDetailPanel } from '@/components/multas/MultaDetailPanel'
+import { BulkTratativaPanel } from '@/components/multas/BulkTratativaPanel'
 import { exportMultasToXlsx } from '@/lib/export-xlsx'
 import { Toaster } from '@/components/ui/toaster'
 import { useToast } from '@/components/ui/use-toast'
@@ -43,6 +44,8 @@ export function MultasPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { toast } = useToast()
   const [exporting, setExporting] = useState(false)
+  const [selectedAits, setSelectedAits] = useState<Set<string>>(new Set())
+  const [selectingAll, setSelectingAll] = useState(false)
 
   // Dependências individuais (não o objeto searchParams inteiro) para não recriar `filters`
   // — e disparar refetch da lista — só porque a seleção (`selected`) mudou.
@@ -91,6 +94,44 @@ export function MultasPage() {
     }, { replace: true })
   }
 
+  function handleToggleAit(ait: string) {
+    setSelectedAits(prev => {
+      const next = new Set(prev)
+      if (next.has(ait)) next.delete(ait)
+      else next.add(ait)
+      return next
+    })
+  }
+
+  function handleToggleAllOnPage() {
+    setSelectedAits(prev => {
+      const allSelected = data.length > 0 && data.every(m => prev.has(m.ait))
+      const next = new Set(prev)
+      if (allSelected) {
+        for (const m of data) next.delete(m.ait)
+      } else {
+        for (const m of data) next.add(m.ait)
+      }
+      return next
+    })
+  }
+
+  async function handleSelectAllFiltered() {
+    setSelectingAll(true)
+    try {
+      const rows = await fetchAllMultas(filters)
+      setSelectedAits(new Set(rows.map(r => r.ait)))
+    } catch (err) {
+      toast({ title: 'Erro ao selecionar', description: String(err), variant: 'destructive' })
+    } finally {
+      setSelectingAll(false)
+    }
+  }
+
+  function handleClearSelection() {
+    setSelectedAits(new Set())
+  }
+
   async function handleExport() {
     setExporting(true)
     try {
@@ -108,11 +149,36 @@ export function MultasPage() {
     }
   }
 
+  const showPanel = selectedAits.size > 0 || !!selectedAit
+
   return (
     <div className="space-y-4">
       <MultasFilters value={filters} onChange={handleFiltersChange} onExport={handleExport} exporting={exporting} />
+
+      {(selectedAits.size > 0 || total > data.length) && (
+        <div className="flex items-center gap-3 text-sm">
+          {selectedAits.size > 0 && (
+            <span className="font-medium">{selectedAits.size} selecionada{selectedAits.size !== 1 ? 's' : ''}</span>
+          )}
+          {total > data.length && (
+            <button
+              onClick={handleSelectAllFiltered}
+              disabled={selectingAll}
+              className="text-primary hover:underline text-xs disabled:opacity-50"
+            >
+              {selectingAll ? 'Selecionando...' : `Selecionar todas as ${total} multas filtradas`}
+            </button>
+          )}
+          {selectedAits.size > 0 && (
+            <button onClick={handleClearSelection} className="text-muted-foreground hover:underline text-xs">
+              Limpar seleção
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col lg:flex-row gap-4 items-start">
-        <div className={selectedAit ? 'w-full lg:w-1/2' : 'w-full'}>
+        <div className={showPanel ? 'w-full lg:w-1/2' : 'w-full'}>
           <MultasTable
             data={data}
             total={total}
@@ -121,11 +187,25 @@ export function MultasPage() {
             onPageChange={handlePageChange}
             selectedAit={selectedAit}
             onSelect={handleSelect}
+            selectedAits={selectedAits}
+            onToggleAit={handleToggleAit}
+            onToggleAllOnPage={handleToggleAllOnPage}
           />
         </div>
-        {selectedAit && (
+        {showPanel && (
           <div className="w-full lg:w-1/2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-160px)] overflow-y-auto">
-            <MultaDetailPanel ait={selectedAit} onClose={handleCloseDetail} onUpdated={refetch} />
+            {selectedAits.size > 0
+              ? (
+                <BulkTratativaPanel
+                  aits={[...selectedAits]}
+                  onClear={handleClearSelection}
+                  onSuccess={() => { refetch(); handleClearSelection() }}
+                />
+              )
+              : selectedAit && (
+                <MultaDetailPanel ait={selectedAit} onClose={handleCloseDetail} onUpdated={refetch} />
+              )
+            }
           </div>
         )}
       </div>

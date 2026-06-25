@@ -8,16 +8,12 @@ import { STATUS_OPTIONS } from '@/lib/constants'
 import { createTratativa } from '@/hooks/useTratativas'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/components/ui/use-toast'
+import { getCurrentMonth } from '@/lib/utils'
 
 interface TratativaFormProps {
   multaAit: string
   currentStatus: string
   onSuccess: () => void
-}
-
-function getCurrentMonth(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
 export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaFormProps) {

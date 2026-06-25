@@ -19,6 +19,21 @@ export function formatDate(dateStr: string | null | undefined): string {
   return `${day}/${month}/${year}`
 }
 
+export function getCurrentMonth(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+const MESES_EXTENSO = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+]
+
+export function formatCompetenciaExtenso(competencia: string): string {
+  const [year, month] = competencia.split('-')
+  return `${MESES_EXTENSO[parseInt(month, 10) - 1]}/${year}`
+}
+
 export function excelSerialToISO(serial: unknown): string | null {
   if (!serial) return null
 

@@ -1,4 +1,4 @@
-import { ArrowRight, User } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, User } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/multas/StatusBadge'
 import { formatDate } from '@/lib/utils'
@@ -44,6 +44,12 @@ export function TratativaHistory({ data, loading }: TratativaHistoryProps) {
             <span className="ml-auto text-xs text-muted-foreground">{formatDateTime(t.created_at)}</span>
           </div>
 
+          {t.unidade_anterior && t.unidade_nova && (
+            <p className="text-xs text-purple-700 font-medium flex items-center gap-1">
+              <ArrowRightLeft className="h-3 w-3" />
+              Transferida de {t.unidade_anterior} para {t.unidade_nova}
+            </p>
+          )}
           {t.mes_oc && (
             <p className="text-xs text-blue-600 font-medium">OC: {formatMesOc(t.mes_oc)}</p>
           )}

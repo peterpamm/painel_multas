@@ -1,20 +1,25 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useDashboard } from '@/hooks/useDashboard'
+import { useFarolMensal } from '@/hooks/useFarolMensal'
 import { useAuth } from '@/context/AuthContext'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { StatusChart } from '@/components/dashboard/StatusChart'
+import { FarolMensal } from '@/components/dashboard/FarolMensal'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/utils'
 import { STATUS_OPTIONS } from '@/lib/constants'
 
 export function DashboardPage() {
   const { role } = useAuth()
   const [unidadeFilter, setUnidadeFilter] = useState('')
+  const [farolCobertura, setFarolCobertura] = useState('')
   const { data, loading } = useDashboard(unidadeFilter || undefined)
+  const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
 
   function getCount(status: string) {
     return data?.by_status?.find(b => b.status === status)?.count ?? 0
@@ -108,6 +113,33 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="text-base">Farol Mensal de Pendências</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                Multas pendentes por unidade e mês da infração — ajuda a identificar retroativas
+              </p>
+            </div>
+            <Select value={farolCobertura} onValueChange={setFarolCobertura}>
+              <SelectTrigger className="h-9 w-48">
+                <SelectValue placeholder="Cobertura Ambev: Todas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">Cobertura Ambev: Todas</SelectItem>
+                <SelectItem value="paga">Ambev paga</SelectItem>
+                <SelectItem value="validacao">Somente c/ validação</SelectItem>
+                <SelectItem value="nao_paga">Ambev não paga</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <FarolMensal data={farolData} loading={farolLoading} />
+        </CardContent>
+      </Card>
     </div>
   )
 }

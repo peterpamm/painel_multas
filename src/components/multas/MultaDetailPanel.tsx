@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useTratativas } from '@/hooks/useTratativas'
+import { useAuth } from '@/context/AuthContext'
 import { TratativaForm } from '@/components/tratativa/TratativaForm'
 import { TratativaHistory } from '@/components/tratativa/TratativaHistory'
+import { TransferUnidadeForm } from '@/components/multas/TransferUnidadeForm'
 import { StatusBadge } from '@/components/multas/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +21,7 @@ interface MultaDetailPanelProps {
 }
 
 export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelProps) {
+  const { role } = useAuth()
   const [multa, setMulta] = useState<Multa | null>(null)
   const [loadingMulta, setLoadingMulta] = useState(true)
   const [coberturaAmbev, setCoberturaAmbev] = useState<string | null | 'nao_cobre'>('nao_cobre')
@@ -86,7 +89,17 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
             : multa && (
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                 <div><dt className="text-muted-foreground">Placa</dt><dd className="font-mono font-medium">{multa.placa}</dd></div>
-                <div><dt className="text-muted-foreground">Unidade</dt><dd>{multa.unidade ?? '—'}</dd></div>
+                <div>
+                  <dt className="text-muted-foreground">Unidade</dt>
+                  <dd className="flex items-center gap-2 flex-wrap">
+                    <span>{multa.unidade ?? '—'}</span>
+                    {multa.unidade_origem && (
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-700">
+                        Transferida de {multa.unidade_origem}
+                      </span>
+                    )}
+                  </dd>
+                </div>
                 <div><dt className="text-muted-foreground">Data da infração</dt><dd>{formatDate(multa.data_infracao)}</dd></div>
                 <div><dt className="text-muted-foreground">Valor</dt><dd className="font-semibold">{formatCurrency(multa.valor)}</dd></div>
                 <div><dt className="text-muted-foreground">Desconto SNE</dt><dd>{multa.desconto_sne ?? '—'}</dd></div>
@@ -165,6 +178,19 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
         <Separator />
         <TratativaHistory data={tratativas} loading={loadingTrat} />
       </div>
+
+      {multa && role === 'admin' && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Transferir unidade</CardTitle></CardHeader>
+          <CardContent>
+            <TransferUnidadeForm
+              ait={multa.ait}
+              unidadeAtual={multa.unidade}
+              onSuccess={handleSuccess}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }
