@@ -18,6 +18,7 @@ export interface Multa {
   status: string
   importacao_id: string | null
   unidade_origem: string | null
+  motorista_sugerido: string | null
   created_at: string
   updated_at: string
 }

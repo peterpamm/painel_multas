@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -14,9 +15,10 @@ interface TratativaFormProps {
   multaAit: string
   currentStatus: string
   onSuccess: () => void
+  motoristaSugerido?: string | null
 }
 
-export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaFormProps) {
+export function TratativaForm({ multaAit, currentStatus, onSuccess, motoristaSugerido }: TratativaFormProps) {
   const { user } = useAuth()
   const { toast } = useToast()
   const [status, setStatus] = useState(currentStatus)
@@ -68,6 +70,7 @@ export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaF
           onValueChange={v => {
             setStatus(v)
             if (v === 'cobrar_ambev' && !mesOc) setMesOc(getCurrentMonth())
+            if (v === 'cobrar_equipe' && !colaborador && motoristaSugerido) setColaborador(motoristaSugerido)
           }}
         >
           <SelectTrigger>
@@ -106,6 +109,12 @@ export function TratativaForm({ multaAit, currentStatus, onSuccess }: TratativaF
             value={colaborador}
             onChange={e => setColaborador(e.target.value)}
           />
+          {motoristaSugerido && (
+            <p className="text-xs text-blue-600 flex items-center gap-1">
+              <Info className="h-3 w-3 shrink-0" />
+              Sugestão pelo checklist de pré-rota: <strong>{motoristaSugerido}</strong> — confirme antes de salvar.
+            </p>
+          )}
         </div>
       )}
 

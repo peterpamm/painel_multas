@@ -130,6 +130,12 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
                     {multa.originaria ?? '—'}
                   </dd>
                 </div>
+                {multa.motorista_sugerido && (
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">Motorista (checklist)</dt>
+                    <dd className="text-blue-700 font-medium">{multa.motorista_sugerido}</dd>
+                  </div>
+                )}
                 <div className="col-span-2"><dt className="text-muted-foreground">Local</dt><dd>{multa.local_infracao ?? '—'}</dd></div>
                 <div><dt className="text-muted-foreground">Município</dt><dd>{multa.municipio}{multa.uf ? ` / ${multa.uf}` : ''}</dd></div>
                 <div className="flex gap-4">
@@ -168,6 +174,7 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
               multaAit={multa.ait}
               currentStatus={multa.status}
               onSuccess={handleSuccess}
+              motoristaSugerido={multa.motorista_sugerido}
             />
           </CardContent>
         </Card>

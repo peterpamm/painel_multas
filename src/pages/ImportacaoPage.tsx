@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import {
   parseMultasXlsx, parseNotificacoesXlsx,
   parsePlacasXlsx, extractCompetencia,
-  parseCodAmbevXlsx,
+  parseCodAmbevXlsx, parseChecklistXlsx,
   type ParsedMulta, type ParsedPlacaRow, type ParsedCodAmbev,
 } from '@/lib/xlsx-parser'
 import { useAuth } from '@/context/AuthContext'
@@ -17,9 +17,9 @@ import { useToast } from '@/components/ui/use-toast'
 import type { Unidade } from '@/types'
 
 type Stage = 'idle' | 'preview' | 'review' | 'importing' | 'done'
-type Tipo = 'multas' | 'notificacoes' | 'placas' | 'codigos'
+type Tipo = 'multas' | 'notificacoes' | 'placas' | 'codigos' | 'checklist'
 
-interface Summary { arquivo: string; novas?: number; ignoradas?: number; importadas?: number }
+interface Summary { arquivo: string; novas?: number; ignoradas?: number; importadas?: number; matched?: number; unmatched?: number }
 
 const BATCH_SIZE = 200
 const DATA_CORTE = '2026-05-01'
@@ -42,6 +42,8 @@ export function ImportacaoPage() {
   const [placasRows, setPlacasRows] = useState<ParsedPlacaRow[]>([])
   const [placasCompetencia, setPlacasCompetencia] = useState('')
   const [codRows, setCodRows] = useState<ParsedCodAmbev[]>([])
+  const [checklistMap, setChecklistMap] = useState<Map<string, string>>(new Map())
+  const [checklistTotal, setChecklistTotal] = useState(0)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [progress, setProgress] = useState(0)
   const [unidades, setUnidades] = useState<Unidade[]>([])
@@ -242,9 +244,88 @@ export function ImportacaoPage() {
     }
   }
 
+  // ── Checklist ─────────────────────────────────────────────────────────────
+
+  async function handlePreviewChecklist() {
+    if (!mainFile) return
+    try {
+      const { total, driverMap } = await parseChecklistXlsx(mainFile)
+      if (driverMap.size === 0) {
+        toast({ title: 'Nenhum registro válido', description: 'Verifique as colunas PLACA, DATA e MOTORISTA.', variant: 'destructive' })
+        return
+      }
+      setChecklistMap(driverMap)
+      setChecklistTotal(total)
+      setStage('preview')
+    } catch (err) {
+      toast({ title: 'Erro ao ler arquivo', description: String(err), variant: 'destructive' })
+    }
+  }
+
+  async function handleImportChecklist() {
+    setStage('importing')
+    setProgress(0)
+    try {
+      const uniquePlacas = [...new Set([...checklistMap.keys()].map(k => k.split('|')[0]))]
+
+      // Busca multas das placas presentes no checklist
+      const multasList: Array<{ ait: string; placa: string; data_infracao: string | null }> = []
+      for (let i = 0; i < uniquePlacas.length; i += 200) {
+        const chunk = uniquePlacas.slice(i, i + 200)
+        let from = 0
+        while (true) {
+          const { data: batch } = await supabase
+            .from('multas')
+            .select('ait, placa, data_infracao')
+            .in('placa', chunk)
+            .range(from, from + 999)
+          if (!batch || batch.length === 0) break
+          multasList.push(...batch)
+          if (batch.length < 1000) break
+          from += 1000
+        }
+      }
+
+      // Faz o match placa + data
+      const byMotorista = new Map<string, string[]>()
+      let matched = 0
+      for (const m of multasList) {
+        if (!m.data_infracao) continue
+        const motorista = checklistMap.get(`${m.placa}|${m.data_infracao}`)
+        if (!motorista) continue
+        if (!byMotorista.has(motorista)) byMotorista.set(motorista, [])
+        byMotorista.get(motorista)!.push(m.ait)
+        matched++
+      }
+
+      // UPDATE em lote agrupado por motorista (menos queries)
+      let done = 0
+      for (const [motorista, aits] of byMotorista) {
+        for (let i = 0; i < aits.length; i += BATCH_SIZE) {
+          const chunk = aits.slice(i, i + BATCH_SIZE)
+          const { error } = await supabase
+            .from('multas')
+            .update({ motorista_sugerido: motorista })
+            .in('ait', chunk)
+          if (error) throw new Error(error.message)
+          done += chunk.length
+          setProgress(Math.round((done / matched) * 100))
+        }
+      }
+
+      setSummary({ arquivo: mainFile!.name, matched, unmatched: multasList.length - matched })
+      setStage('done')
+    } catch (err) {
+      toast({ title: 'Erro ao importar checklist', description: String(err), variant: 'destructive' })
+      setStage('preview')
+    }
+  }
+
   function handleReset() {
     setStage('idle'); setMainFile(null); setRows([]); setAssignments({})
-    setPlacasRows([]); setPlacasCompetencia(''); setCodRows([]); setSummary(null); setProgress(0)
+    setPlacasRows([]); setPlacasCompetencia(''); setCodRows([])
+    setChecklistMap(new Map()); setChecklistTotal(0)
+    setSummary(null); setProgress(0)
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -261,7 +342,18 @@ export function ImportacaoPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">Arquivo: {summary.arquivo}</p>
-            {summary.importadas !== undefined ? (
+            {summary.matched !== undefined ? (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="rounded-lg bg-green-50 p-4 text-center">
+                  <div className="text-3xl font-bold text-green-700">{summary.matched}</div>
+                  <div className="text-sm text-green-600">multas com motorista</div>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-4 text-center">
+                  <div className="text-3xl font-bold text-gray-500">{summary.unmatched}</div>
+                  <div className="text-sm text-gray-400">sem correspondência</div>
+                </div>
+              </div>
+            ) : summary.importadas !== undefined ? (
               <div className="rounded-lg bg-green-50 p-4 text-center">
                 <div className="text-3xl font-bold text-green-700">{summary.importadas}</div>
                 <div className="text-sm text-green-600">placas atualizadas</div>
@@ -294,6 +386,45 @@ export function ImportacaoPage() {
         <div className="w-64 rounded-full bg-muted h-2">
           <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
+      </div>
+    )
+  }
+
+  if (stage === 'preview' && tipo === 'checklist') {
+    const uniquePlacas = new Set([...checklistMap.keys()].map(k => k.split('|')[0]))
+    return (
+      <div className="space-y-4 max-w-md">
+        <Card>
+          <CardContent className="pt-6 space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Arquivo</span>
+              <span className="font-medium">{mainFile?.name}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Registros no checklist</span>
+              <span className="font-semibold">{checklistTotal}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Combinações placa + data únicas</span>
+              <span className="font-semibold">{checklistMap.size}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Placas distintas</span>
+              <span className="font-semibold">{uniquePlacas.size}</span>
+            </div>
+            <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
+              <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+              Nenhum dado do checklist é salvo no banco — apenas o nome do motorista vinculado a cada multa.
+            </div>
+          </CardContent>
+        </Card>
+        <div className="flex gap-3">
+          <Button onClick={handleImportChecklist}>
+            Confirmar — vincular motoristas
+          </Button>
+          <Button variant="outline" onClick={() => setStage('idle')}>Cancelar</Button>
+        </div>
+        <Toaster />
       </div>
     )
   }
@@ -419,14 +550,14 @@ export function ImportacaoPage() {
   return (
     <div className="space-y-6 max-w-xl">
       <div className="flex gap-2">
-        {(['multas', 'notificacoes', 'placas', 'codigos'] as Tipo[]).map(t => (
+        {(['multas', 'notificacoes', 'placas', 'codigos', 'checklist'] as Tipo[]).map(t => (
           <Button
             key={t}
             variant={tipo === t ? 'default' : 'outline'}
             size="sm"
             onClick={() => handleTipoChange(t)}
           >
-            {t === 'multas' ? 'Multas' : t === 'notificacoes' ? 'Notificações' : t === 'placas' ? 'Base de Placas' : 'Pagamento Ambev'}
+            {t === 'multas' ? 'Multas' : t === 'notificacoes' ? 'Notificações' : t === 'placas' ? 'Base de Placas' : t === 'codigos' ? 'Pagamento Ambev' : 'Checklist'}
           </Button>
         ))}
       </div>
@@ -437,10 +568,16 @@ export function ImportacaoPage() {
           A unidade é determinada pelo histórico de placas (por competência). Importe a base de placas antes de multas/notificações.
         </div>
       )}
+      {tipo === 'checklist' && (
+        <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
+          <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          O checklist identifica o motorista por placa + data. Apenas o nome é salvo na multa — nenhum outro dado fica no banco.
+        </div>
+      )}
 
       <div className="space-y-2">
         <h2 className="text-sm font-medium">
-          {tipo === 'placas' ? 'placas_MM_AAAA.xlsx' : tipo === 'multas' ? 'multas.xlsx' : tipo === 'notificacoes' ? 'notificacoes.xlsx' : 'pagamento_ambev.xlsx'} (obrigatório)
+          {tipo === 'placas' ? 'placas_MM_AAAA.xlsx' : tipo === 'multas' ? 'multas.xlsx' : tipo === 'notificacoes' ? 'notificacoes.xlsx' : tipo === 'codigos' ? 'pagamento_ambev.xlsx' : 'checklist_pré_rota.xlsx'} (obrigatório)
         </h2>
         <FileDropzone
           label={
@@ -450,7 +587,9 @@ export function ImportacaoPage() {
                 ? 'multas.xlsx exportado do Smartech'
                 : tipo === 'notificacoes'
                   ? 'notificacoes.xlsx exportado do Smartech'
-                  : 'pagamento_ambev.xlsx — tabela de ressarcimentos Ambev'
+                  : tipo === 'codigos'
+                    ? 'pagamento_ambev.xlsx — tabela de ressarcimentos Ambev'
+                    : 'checklist de pré-rota — colunas PLACA, DATA, MOTORISTA'
           }
           file={mainFile}
           onFile={setMainFile}
@@ -461,6 +600,7 @@ export function ImportacaoPage() {
         onClick={
           tipo === 'placas' ? handlePreviewPlacas
           : tipo === 'codigos' ? handlePreviewCodigos
+          : tipo === 'checklist' ? handlePreviewChecklist
           : handlePreviewMultas
         }
         disabled={!mainFile}

@@ -169,6 +169,55 @@ export async function parseCodAmbevXlsx(file: File): Promise<ParsedCodAmbev[]> {
   return result
 }
 
+export interface ParsedChecklist {
+  total: number
+  driverMap: Map<string, string> // key: `${placa}|${YYYY-MM-DD}` → motorista
+}
+
+// Lê checklist de pré-rota — colunas PLACA, DATA, MOTORISTA (por nome)
+// Constrói mapa em memória; nenhum dado de checklist vai para o Supabase.
+export async function parseChecklistXlsx(file: File): Promise<ParsedChecklist> {
+  const raw = parseSheet(await readBuffer(file))
+  if (raw.length === 0) return { total: 0, driverMap: new Map() }
+
+  const headerIndex = buildHeaderIndex(raw[0] as unknown[])
+  const placaIdx    = headerIndex['PLACA']
+  const dataIdx     = headerIndex['DATA']
+  const motoristaIdx = headerIndex['MOTORISTA']
+
+  const missing = [placaIdx === undefined && 'PLACA', dataIdx === undefined && 'DATA', motoristaIdx === undefined && 'MOTORISTA'].filter(Boolean)
+  if (missing.length) throw new Error(`Coluna(s) não encontrada(s): ${missing.join(', ')}`)
+
+  const driverMap = new Map<string, string>()
+  let total = 0
+
+  for (let i = 1; i < raw.length; i++) {
+    const r = raw[i] as unknown[]
+    const placa     = toStr(r[placaIdx]).toUpperCase()
+    const motorista = toStr(r[motoristaIdx])
+    if (!placa || !motorista) continue
+
+    total++
+
+    // DATA pode ser serial Excel (number) ou string DD/MM/YYYY
+    const rawData = r[dataIdx]
+    let dataISO: string | null = null
+    if (typeof rawData === 'number') {
+      dataISO = excelSerialToISO(rawData)
+    } else {
+      const s = toStr(rawData)
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+      dataISO = m ? `${m[3]}-${m[2]}-${m[1]}` : excelSerialToISO(s)
+    }
+
+    if (!dataISO) continue
+    const key = `${placa}|${dataISO}`
+    if (!driverMap.has(key)) driverMap.set(key, motorista)
+  }
+
+  return { total, driverMap }
+}
+
 // Lê por NOME de coluna (PLACA e FILIAL) — resistente a mudança de posição
 export async function parsePlacasXlsx(file: File, competencia: string): Promise<ParsedPlacaRow[]> {
   const raw = parseSheet(await readBuffer(file))
