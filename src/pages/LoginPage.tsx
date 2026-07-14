@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Eye, EyeOff, Mail, Lock, LogIn } from 'lucide-react'
 
 export function LoginPage() {
   const { signIn } = useAuth()
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -28,44 +30,119 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-muted/40">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Painel Multas</CardTitle>
-          <CardDescription>Entre com suas credenciais de acesso</CardDescription>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 to-gray-800 p-4 relative overflow-hidden">
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-white/5 rounded-full blur-3xl" />
+      </div>
+
+      <Card className="w-full max-w-md relative z-10 border border-gray-700/30 bg-gray-800/50 backdrop-blur-2xl shadow-2xl shadow-black/50">
+        <CardHeader className="text-center space-y-4 pt-8 pb-6">
+          <div className="flex justify-center">
+            <div className="relative">
+              <div className="relative bg-gray-900/80 backdrop-blur-sm rounded-full p-4 border border-gray-700/50 shadow-lg">
+                <img src="/logo.png" alt="Logo" className="w-20 h-20 object-contain brightness-0 invert" />
+              </div>
+            </div>
+          </div>
+          
+          <div className="space-y-1">
+            <CardTitle className="text-2xl font-bold text-white">
+              Painel Multas
+            </CardTitle>
+            <CardDescription className="text-gray-400 text-sm">
+              Acesse sua conta
+            </CardDescription>
+          </div>
         </CardHeader>
-        <CardContent>
+
+        <CardContent className="space-y-6 px-6 pb-8">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">E-mail</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                autoFocus
-              />
+              <Label htmlFor="email" className="text-sm font-medium text-gray-300">
+                E-mail
+              </Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="seu@email.com"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  autoFocus
+                  className="pl-10 h-11 bg-gray-900/50 border-gray-700 text-white placeholder:text-gray-500 focus:ring-2 focus:ring-white/20 transition-all duration-200"
+                />
+              </div>
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="password">Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-              />
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="text-sm font-medium text-gray-300">
+                  Senha
+                </Label>
+                <button type="button" className="text-xs text-gray-400 hover:text-gray-300 transition-colors font-medium">
+                  Esqueceu a senha?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  required
+                  className="pl-10 pr-10 h-11 bg-gray-900/50 border-gray-700 text-white placeholder:text-gray-500 focus:ring-2 focus:ring-white/20 transition-all duration-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
+
             {error && (
-              <p className="text-sm text-destructive">{error}</p>
+              <div className="bg-red-950/50 border border-red-800/50 rounded-lg p-3">
+                <p className="text-sm text-red-400 flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                  {error}
+                </p>
+              </div>
             )}
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Entrando...' : 'Entrar'}
+
+            <Button 
+              type="submit" 
+              disabled={loading}
+              className="w-full h-11 text-base font-semibold bg-white text-gray-900 hover:bg-gray-100 shadow-lg shadow-white/10 transition-all duration-300"
+            >
+              {loading ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-gray-900/30 border-t-gray-900 rounded-full animate-spin" />
+                  <span>Entrando...</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <LogIn className="w-4 h-4" />
+                  <span>Entrar</span>
+                </div>
+              )}
             </Button>
           </form>
+
+          <div className="pt-6 border-t border-gray-700/50">
+            <div className="text-center space-y-2">
+              <p className="text-xs text-gray-500">
+                © 2024 Painel Multas
+              </p>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

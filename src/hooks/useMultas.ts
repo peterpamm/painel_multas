@@ -34,7 +34,7 @@ async function resolveAitFilter(filters: MultasFilter): Promise<string[] | null>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function applyFilters(q: any, filters: MultasFilter, aitFilter: string[] | null) {
   if (filters.status)   q = q.eq('status', filters.status)
-  if (filters.unidade)  q = q.ilike('unidade', `%${filters.unidade}%`)
+  if (filters.unidade)  q = q.eq('unidade', filters.unidade)
   if (filters.placa)    q = q.ilike('placa', `%${filters.placa}%`)
   if (filters.ait)      q = q.ilike('ait', `%${filters.ait}%`)
   if (filters.dateFrom) q = q.gte('data_infracao', filters.dateFrom)

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { CheckCircle, AlertCircle, Loader2, Info } from 'lucide-react'
+import { CheckCircle, AlertCircle, Loader2, Info, Upload, FileSpreadsheet } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import {
   parseMultasXlsx, parseNotificacoesXlsx,
@@ -152,8 +152,6 @@ export function ImportacaoPage() {
       if (impErr) throw new Error(impErr.message)
 
       for (let i = 0; i < rowsToImport.length; i += BATCH_SIZE) {
-        // status NÃO entra no payload: em inserts novos usa o default ('pendente');
-        // em updates (AIT já existente) preserva o status/tratativa já registrados.
         const batch = rowsToImport.slice(i, i + BATCH_SIZE).map(r => ({ ...r, importacao_id: imp.id }))
         const { error } = await supabase.from('multas').upsert(batch, { onConflict: 'ait', ignoreDuplicates: false })
         if (error) throw new Error(error.message)
@@ -268,7 +266,6 @@ export function ImportacaoPage() {
     try {
       const uniquePlacas = [...new Set([...checklistMap.keys()].map(k => k.split('|')[0]))]
 
-      // Busca multas das placas presentes no checklist
       const multasList: Array<{ ait: string; placa: string; data_infracao: string | null }> = []
       for (let i = 0; i < uniquePlacas.length; i += 200) {
         const chunk = uniquePlacas.slice(i, i + 200)
@@ -286,7 +283,6 @@ export function ImportacaoPage() {
         }
       }
 
-      // Faz o match placa + data
       const byMotorista = new Map<string, string[]>()
       let matched = 0
       for (const m of multasList) {
@@ -298,7 +294,6 @@ export function ImportacaoPage() {
         matched++
       }
 
-      // UPDATE em lote agrupado por motorista (menos queries)
       let done = 0
       for (const [motorista, aits] of byMotorista) {
         for (let i = 0; i < aits.length; i += BATCH_SIZE) {
@@ -332,59 +327,74 @@ export function ImportacaoPage() {
 
   if (stage === 'done' && summary) {
     return (
-      <div className="max-w-md space-y-4">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-6 w-6 text-green-600" />
-              <CardTitle>Importação concluída</CardTitle>
+      <div className="space-y-6 p-4 md:p-6 relative">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+        </div>
+        <div className="relative z-10 max-w-md mx-auto">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200/30 dark:border-gray-700/30 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5 text-emerald-400" />
+                <h3 className="text-base font-semibold text-white">Importação concluída</h3>
+              </div>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">Arquivo: {summary.arquivo}</p>
-            {summary.matched !== undefined ? (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-lg bg-green-50 p-4 text-center">
-                  <div className="text-3xl font-bold text-green-700">{summary.matched}</div>
-                  <div className="text-sm text-green-600">multas com motorista</div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-gray-500 dark:text-gray-400">Arquivo: {summary.arquivo}</p>
+              {summary.matched !== undefined ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-4 text-center border border-emerald-200/30 dark:border-emerald-800/30">
+                    <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{summary.matched}</div>
+                    <div className="text-xs text-emerald-600 dark:text-emerald-500">multas com motorista</div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 dark:bg-gray-800/50 p-4 text-center border border-gray-200/30 dark:border-gray-700/30">
+                    <div className="text-2xl font-bold text-gray-500 dark:text-gray-400">{summary.unmatched}</div>
+                    <div className="text-xs text-gray-400 dark:text-gray-500">sem correspondência</div>
+                  </div>
                 </div>
-                <div className="rounded-lg bg-gray-50 p-4 text-center">
-                  <div className="text-3xl font-bold text-gray-500">{summary.unmatched}</div>
-                  <div className="text-sm text-gray-400">sem correspondência</div>
+              ) : summary.importadas !== undefined ? (
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-4 text-center border border-emerald-200/30 dark:border-emerald-800/30">
+                  <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">{summary.importadas}</div>
+                  <div className="text-sm text-emerald-600 dark:text-emerald-500">placas atualizadas</div>
                 </div>
-              </div>
-            ) : summary.importadas !== undefined ? (
-              <div className="rounded-lg bg-green-50 p-4 text-center">
-                <div className="text-3xl font-bold text-green-700">{summary.importadas}</div>
-                <div className="text-sm text-green-600">placas atualizadas</div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-lg bg-green-50 p-4 text-center">
-                  <div className="text-3xl font-bold text-green-700">{summary.novas}</div>
-                  <div className="text-sm text-green-600">novas</div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-4 text-center border border-emerald-200/30 dark:border-emerald-800/30">
+                    <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{summary.novas}</div>
+                    <div className="text-xs text-emerald-600 dark:text-emerald-500">novas</div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 dark:bg-gray-800/50 p-4 text-center border border-gray-200/30 dark:border-gray-700/30">
+                    <div className="text-2xl font-bold text-gray-500 dark:text-gray-400">{summary.ignoradas}</div>
+                    <div className="text-xs text-gray-400 dark:text-gray-500">atualizadas</div>
+                  </div>
                 </div>
-                <div className="rounded-lg bg-gray-50 p-4 text-center">
-                  <div className="text-3xl font-bold text-gray-500">{summary.ignoradas}</div>
-                  <div className="text-sm text-gray-400">atualizadas</div>
-                </div>
-              </div>
-            )}
-            <Button onClick={handleReset} variant="outline" className="w-full">Nova importação</Button>
-          </CardContent>
-        </Card>
-        <Toaster />
+              )}
+              <Button onClick={handleReset} variant="outline" className="w-full border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-all duration-200">
+                Nova importação
+              </Button>
+            </div>
+          </div>
+          <Toaster />
+        </div>
       </div>
     )
   }
 
   if (stage === 'importing') {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-20">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Importando... {progress}%</p>
-        <div className="w-64 rounded-full bg-muted h-2">
-          <div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+      <div className="flex flex-col items-center justify-center gap-6 py-20 p-4 md:p-6 relative min-h-[400px]">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+        </div>
+        <div className="relative z-10 bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 p-8 max-w-sm w-full text-center">
+          <Loader2 className="h-10 w-10 animate-spin text-blue-500 mx-auto mb-4" />
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Importando...</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{progress}%</p>
+          <div className="w-full rounded-full bg-gray-200/50 dark:bg-gray-700/50 h-2 mt-3 overflow-hidden">
+            <div className="h-2 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300" style={{ width: `${progress}%` }} />
+          </div>
         </div>
       </div>
     )
@@ -393,90 +403,123 @@ export function ImportacaoPage() {
   if (stage === 'preview' && tipo === 'checklist') {
     const uniquePlacas = new Set([...checklistMap.keys()].map(k => k.split('|')[0]))
     return (
-      <div className="space-y-4 max-w-md">
-        <Card>
-          <CardContent className="pt-6 space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Arquivo</span>
-              <span className="font-medium">{mainFile?.name}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Registros no checklist</span>
-              <span className="font-semibold">{checklistTotal}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Combinações placa + data únicas</span>
-              <span className="font-semibold">{checklistMap.size}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Placas distintas</span>
-              <span className="font-semibold">{uniquePlacas.size}</span>
-            </div>
-            <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
-              <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-              Nenhum dado do checklist é salvo no banco — apenas o nome do motorista vinculado a cada multa.
-            </div>
-          </CardContent>
-        </Card>
-        <div className="flex gap-3">
-          <Button onClick={handleImportChecklist}>
-            Confirmar — vincular motoristas
-          </Button>
-          <Button variant="outline" onClick={() => setStage('idle')}>Cancelar</Button>
+      <div className="space-y-4 p-4 md:p-6 relative max-w-md">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
         </div>
-        <Toaster />
+        <div className="relative z-10">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200/30 dark:border-gray-700/30 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+              <h3 className="text-base font-semibold text-white">Prévia do Checklist</h3>
+            </div>
+            <div className="p-6 space-y-3">
+              <div className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-gray-700/30">
+                <span className="text-gray-500 dark:text-gray-400">Arquivo</span>
+                <span className="font-medium text-gray-700 dark:text-gray-300">{mainFile?.name}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-gray-700/30">
+                <span className="text-gray-500 dark:text-gray-400">Registros no checklist</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{checklistTotal}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-gray-700/30">
+                <span className="text-gray-500 dark:text-gray-400">Combinações placa + data únicas</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{checklistMap.size}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm py-2">
+                <span className="text-gray-500 dark:text-gray-400">Placas distintas</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{uniquePlacas.size}</span>
+              </div>
+              <div className="flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg p-3 mt-2 border border-gray-200/30 dark:border-gray-700/30">
+                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-blue-500" />
+                Nenhum dado do checklist é salvo no banco — apenas o nome do motorista vinculado a cada multa.
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-3 mt-4">
+            <Button onClick={handleImportChecklist} className="flex-1">
+              Confirmar — vincular motoristas
+            </Button>
+            <Button variant="outline" onClick={() => setStage('idle')} className="border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+              Cancelar
+            </Button>
+          </div>
+          <Toaster />
+        </div>
       </div>
     )
   }
 
   if (stage === 'preview' && tipo === 'codigos') {
     return (
-      <div className="space-y-4 max-w-md">
-        <Card>
-          <CardContent className="pt-6 space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Arquivo</span>
-              <span className="font-medium">{mainFile?.name}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Códigos encontrados</span>
-              <span className="font-semibold">{codRows.length}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="flex gap-3">
-          <Button onClick={handleImportCodigos}>
-            Confirmar ({codRows.length} códigos)
-          </Button>
-          <Button variant="outline" onClick={() => setStage('idle')}>Cancelar</Button>
+      <div className="space-y-4 p-4 md:p-6 relative max-w-md">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
         </div>
-        <Toaster />
+        <div className="relative z-10">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200/30 dark:border-gray-700/30 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+              <h3 className="text-base font-semibold text-white">Prévia dos Códigos Ambev</h3>
+            </div>
+            <div className="p-6 space-y-3">
+              <div className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-gray-700/30">
+                <span className="text-gray-500 dark:text-gray-400">Arquivo</span>
+                <span className="font-medium text-gray-700 dark:text-gray-300">{mainFile?.name}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm py-2">
+                <span className="text-gray-500 dark:text-gray-400">Códigos encontrados</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{codRows.length}</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-3 mt-4">
+            <Button onClick={handleImportCodigos} className="flex-1">
+              Confirmar ({codRows.length} códigos)
+            </Button>
+            <Button variant="outline" onClick={() => setStage('idle')} className="border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+              Cancelar
+            </Button>
+          </div>
+          <Toaster />
+        </div>
       </div>
     )
   }
 
   if (stage === 'preview' && tipo === 'placas') {
     return (
-      <div className="space-y-4 max-w-md">
-        <Card>
-          <CardContent className="pt-6 space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Competência detectada</span>
-              <span className="font-semibold">{labelCompetencia(placasCompetencia)}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Placas encontradas</span>
-              <span className="font-semibold">{placasRows.length}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="flex gap-3">
-          <Button onClick={handleImportPlacas}>
-            Confirmar ({placasRows.length} placas)
-          </Button>
-          <Button variant="outline" onClick={() => setStage('idle')}>Cancelar</Button>
+      <div className="space-y-4 p-4 md:p-6 relative max-w-md">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
         </div>
-        <Toaster />
+        <div className="relative z-10">
+          <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200/30 dark:border-gray-700/30 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+              <h3 className="text-base font-semibold text-white">Prévia da Base de Placas</h3>
+            </div>
+            <div className="p-6 space-y-3">
+              <div className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-gray-700/30">
+                <span className="text-gray-500 dark:text-gray-400">Competência detectada</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{labelCompetencia(placasCompetencia)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm py-2">
+                <span className="text-gray-500 dark:text-gray-400">Placas encontradas</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{placasRows.length}</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-3 mt-4">
+            <Button onClick={handleImportPlacas} className="flex-1">
+              Confirmar ({placasRows.length} placas)
+            </Button>
+            <Button variant="outline" onClick={() => setStage('idle')} className="border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+              Cancelar
+            </Button>
+          </div>
+          <Toaster />
+        </div>
       </div>
     )
   }
@@ -489,125 +532,152 @@ export function ImportacaoPage() {
     const anteriorCorte = rows.filter(r => r.data_infracao && r.data_infracao < DATA_CORTE).length
 
     return (
-      <div className="space-y-4 max-w-4xl">
-        {anteriorCorte > 0 && (
-          <Card className="border-orange-200 bg-orange-50">
-            <CardContent className="pt-6 flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-orange-600 shrink-0 mt-0.5" />
-              <div className="text-sm text-orange-700">
+      <div className="space-y-4 p-4 md:p-6 relative max-w-4xl">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+        </div>
+        <div className="relative z-10">
+          {anteriorCorte > 0 && (
+            <div className="bg-orange-50/80 dark:bg-orange-950/30 backdrop-blur-sm rounded-2xl border border-orange-200/50 dark:border-orange-800/30 p-4 flex items-start gap-3 shadow-lg shadow-orange-200/20 dark:shadow-orange-900/20 mb-4">
+              <AlertCircle className="h-5 w-5 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
+              <div className="text-sm text-orange-700 dark:text-orange-300">
                 <div className="font-medium">{anteriorCorte} infração(ões) anterior(es) a 01/05/2026 será(ão) ignorada(s)</div>
-                <div className="text-xs text-orange-600 mt-1">Multas retroativas anteriores ao corte devem ser tratadas na planilha anterior.</div>
+                <div className="text-xs text-orange-600 dark:text-orange-400 mt-1">Multas retroativas anteriores ao corte devem ser tratadas na planilha anterior.</div>
               </div>
-            </CardContent>
-          </Card>
-        )}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span className="text-muted-foreground">{rows.length} registros parseados</span>
-          <span className="text-green-600 font-medium">{identified} identificados automaticamente</span>
-          {unidentified.length > 0 && (
-            <span className="text-orange-600 font-medium">
-              {unidentified.length} infrações sem unidade ({uniquePlacas.length} placas)
-              {resolvedCount > 0 && ` · ${resolvedCount} placas atribuídas`}
-              {excludedCount > 0 && ` · ${excludedCount} placas excluídas`}
-            </span>
-          )}
-          {skippedParse > 0 && (
-            <span className="text-muted-foreground">{skippedParse} sem AIT ignorados</span>
-          )}
-        </div>
-
-        {unidentified.length > 0 ? (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-orange-700">
-              <AlertCircle className="h-4 w-4" />
-              {unidentified.length} registros sem unidade identificada no histórico de placas
             </div>
-            <UnidentifiedReview
-              rows={unidentified}
-              unidades={unidades}
-              assignments={assignments}
-              onAssign={handleAssign}
-            />
+          )}
+          
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-300 mb-4">
+            <span>{rows.length} registros parseados</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium">{identified} identificados automaticamente</span>
+            {unidentified.length > 0 && (
+              <span className="text-orange-600 dark:text-orange-400 font-medium">
+                {unidentified.length} infrações sem unidade ({uniquePlacas.length} placas)
+                {resolvedCount > 0 && ` · ${resolvedCount} placas atribuídas`}
+                {excludedCount > 0 && ` · ${excludedCount} placas excluídas`}
+              </span>
+            )}
+            {skippedParse > 0 && (
+              <span className="text-gray-400 dark:text-gray-500">{skippedParse} sem AIT ignorados</span>
+            )}
           </div>
-        ) : (
-          <div className="rounded-md border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-            Todas as unidades foram identificadas automaticamente via histórico de placas.
-          </div>
-        )}
 
-        <div className="flex gap-3">
-          <Button onClick={handleImportMultas} disabled={rowsToImport.length === 0}>
-            Confirmar importação ({rowsToImport.length} registros válidos)
-          </Button>
-          <Button variant="outline" onClick={() => setStage('idle')}>Cancelar</Button>
+          {unidentified.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-orange-700 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-xl px-4 py-2 border border-orange-200/30 dark:border-orange-800/30">
+                <AlertCircle className="h-4 w-4" />
+                {unidentified.length} registros sem unidade identificada no histórico de placas
+              </div>
+              <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+                <UnidentifiedReview
+                  rows={unidentified}
+                  unidades={unidades}
+                  assignments={assignments}
+                  onAssign={handleAssign}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-emerald-200/50 dark:border-emerald-800/30 bg-emerald-50/50 dark:bg-emerald-950/20 backdrop-blur-sm p-4 text-sm text-emerald-700 dark:text-emerald-300 shadow-lg shadow-emerald-200/20 dark:shadow-emerald-900/20">
+              Todas as unidades foram identificadas automaticamente via histórico de placas.
+            </div>
+          )}
+
+          <div className="flex gap-3 mt-6">
+            <Button onClick={handleImportMultas} disabled={rowsToImport.length === 0}>
+              Confirmar importação ({rowsToImport.length} registros válidos)
+            </Button>
+            <Button variant="outline" onClick={() => setStage('idle')} className="border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+              Cancelar
+            </Button>
+          </div>
+          <Toaster />
         </div>
-        <Toaster />
       </div>
     )
   }
 
   // Idle
   return (
-    <div className="space-y-6 max-w-xl">
-      <div className="flex gap-2">
-        {(['multas', 'notificacoes', 'placas', 'codigos', 'checklist'] as Tipo[]).map(t => (
-          <Button
-            key={t}
-            variant={tipo === t ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handleTipoChange(t)}
-          >
-            {t === 'multas' ? 'Multas' : t === 'notificacoes' ? 'Notificações' : t === 'placas' ? 'Base de Placas' : t === 'codigos' ? 'Pagamento Ambev' : 'Checklist'}
-          </Button>
-        ))}
+    <div className="space-y-6 p-4 md:p-6 relative">
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-gray-200/20 dark:bg-white/5 rounded-full blur-3xl" />
       </div>
+      <div className="relative z-10 max-w-xl">
+        <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200/30 dark:border-gray-700/30 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+            <div className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-white/70" />
+              <h3 className="text-base font-semibold text-white">Importar Dados</h3>
+            </div>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {(['multas', 'notificacoes', 'placas', 'codigos', 'checklist'] as Tipo[]).map(t => (
+                <Button
+                  key={t}
+                  variant={tipo === t ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => handleTipoChange(t)}
+                  className={tipo === t ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700' : 'border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50'}
+                >
+                  {t === 'multas' ? 'Multas' : t === 'notificacoes' ? 'Notificações' : t === 'placas' ? 'Base de Placas' : t === 'codigos' ? 'Pagamento Ambev' : 'Checklist'}
+                </Button>
+              ))}
+            </div>
 
-      {(tipo === 'multas' || tipo === 'notificacoes') && (
-        <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
-          <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          A unidade é determinada pelo histórico de placas (por competência). Importe a base de placas antes de multas/notificações.
-        </div>
-      )}
-      {tipo === 'checklist' && (
-        <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
-          <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          O checklist identifica o motorista por placa + data. Apenas o nome é salvo na multa — nenhum outro dado fica no banco.
-        </div>
-      )}
+            {(tipo === 'multas' || tipo === 'notificacoes') && (
+              <div className="flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg p-3 border border-gray-200/30 dark:border-gray-700/30">
+                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-blue-500" />
+                A unidade é determinada pelo histórico de placas (por competência). Importe a base de placas antes de multas/notificações.
+              </div>
+            )}
+            {tipo === 'checklist' && (
+              <div className="flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg p-3 border border-gray-200/30 dark:border-gray-700/30">
+                <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-blue-500" />
+                O checklist identifica o motorista por placa + data. Apenas o nome é salvo na multa — nenhum outro dado fica no banco.
+              </div>
+            )}
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-medium">
-          {tipo === 'placas' ? 'placas_MM_AAAA.xlsx' : tipo === 'multas' ? 'multas.xlsx' : tipo === 'notificacoes' ? 'notificacoes.xlsx' : tipo === 'codigos' ? 'pagamento_ambev.xlsx' : 'checklist_pré_rota.xlsx'} (obrigatório)
-        </h2>
-        <FileDropzone
-          label={
-            tipo === 'placas'
-              ? 'placas_MM_AAAA.xlsx — competência detectada automaticamente do nome'
-              : tipo === 'multas'
-                ? 'multas.xlsx exportado do Smartech'
-                : tipo === 'notificacoes'
-                  ? 'notificacoes.xlsx exportado do Smartech'
-                  : tipo === 'codigos'
-                    ? 'pagamento_ambev.xlsx — tabela de ressarcimentos Ambev'
-                    : 'checklist de pré-rota — colunas PLACA, DATA, MOTORISTA'
-          }
-          file={mainFile}
-          onFile={setMainFile}
-        />
+            <div className="space-y-2">
+              <h2 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {tipo === 'placas' ? 'placas_MM_AAAA.xlsx' : tipo === 'multas' ? 'multas.xlsx' : tipo === 'notificacoes' ? 'notificacoes.xlsx' : tipo === 'codigos' ? 'pagamento_ambev.xlsx' : 'checklist_pré_rota.xlsx'} (obrigatório)
+              </h2>
+              <FileDropzone
+                label={
+                  tipo === 'placas'
+                    ? 'placas_MM_AAAA.xlsx — competência detectada automaticamente do nome'
+                    : tipo === 'multas'
+                      ? 'multas.xlsx exportado do Smartech'
+                      : tipo === 'notificacoes'
+                        ? 'notificacoes.xlsx exportado do Smartech'
+                        : tipo === 'codigos'
+                          ? 'pagamento_ambev.xlsx — tabela de ressarcimentos Ambev'
+                          : 'checklist de pré-rota — colunas PLACA, DATA, MOTORISTA'
+                }
+                file={mainFile}
+                onFile={setMainFile}
+              />
+            </div>
+
+            <Button
+              onClick={
+                tipo === 'placas' ? handlePreviewPlacas
+                : tipo === 'codigos' ? handlePreviewCodigos
+                : tipo === 'checklist' ? handlePreviewChecklist
+                : handlePreviewMultas
+              }
+              disabled={!mainFile}
+              className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg shadow-blue-500/30 transition-all duration-300"
+            >
+              Analisar arquivo
+            </Button>
+          </div>
+        </div>
+        <Toaster />
       </div>
-
-      <Button
-        onClick={
-          tipo === 'placas' ? handlePreviewPlacas
-          : tipo === 'codigos' ? handlePreviewCodigos
-          : tipo === 'checklist' ? handlePreviewChecklist
-          : handlePreviewMultas
-        }
-        disabled={!mainFile}
-      >
-        Analisar arquivo
-      </Button>
-      <Toaster />
     </div>
   )
 }

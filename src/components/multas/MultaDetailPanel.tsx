@@ -37,6 +37,19 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
 
     const codigo = m?.descricao?.match(/^(\d+)/)?.[1]
     if (codigo) {
+      // Regra específica da unidade tem prioridade sobre a global
+      if (m.unidade) {
+        const { data: regraUnidade } = await supabase
+          .from('regras_ambev_unidade')
+          .select('validacao')
+          .eq('codigo', codigo)
+          .eq('unidade', m.unidade)
+          .maybeSingle()
+        if (regraUnidade) {
+          setCoberturaAmbev(regraUnidade.validacao)
+          return
+        }
+      }
       const { data: cod } = await supabase
         .from('codigos_ambev')
         .select('validacao')
@@ -49,6 +62,14 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
   }
 
   useEffect(() => { fetchMulta() }, [ait])
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
   function handleSuccess() {
     fetchMulta()
