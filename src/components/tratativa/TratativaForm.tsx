@@ -19,7 +19,7 @@ interface TratativaFormProps {
 }
 
 export function TratativaForm({ multaAit, currentStatus, onSuccess, motoristaSugerido }: TratativaFormProps) {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
   const { toast } = useToast()
   const [status, setStatus] = useState(currentStatus)
   const [obs, setObs] = useState('')
@@ -77,7 +77,7 @@ export function TratativaForm({ multaAit, currentStatus, onSuccess, motoristaSug
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {STATUS_OPTIONS.map(o => (
+            {STATUS_OPTIONS.filter(o => !(o as { adminOnly?: boolean }).adminOnly || role === 'admin').map(o => (
               <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
             ))}
           </SelectContent>

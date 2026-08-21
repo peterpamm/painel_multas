@@ -4,6 +4,7 @@ export const STATUS_OPTIONS = [
   { value: 'cobrar_equipe',  label: 'Cobrar Equipe',   color: 'orange'  },
   { value: 'absorvida',      label: 'Absorvida',       color: 'green'   },
   { value: 'em_analise',     label: 'Em Análise',      color: 'purple'  },
+  { value: 'arquivada',      label: 'Arquivada',       color: 'gray', adminOnly: true },
 ] as const
 
 export type StatusValue = (typeof STATUS_OPTIONS)[number]['value']

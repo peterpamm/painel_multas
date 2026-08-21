@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { STATUS_OPTIONS } from '@/lib/constants'
 import { useUnidades } from '@/hooks/useUnidades'
+import { useAuth } from '@/context/AuthContext'
 import type { MultasFilter } from '@/types'
 
 interface MultasFiltersProps {
@@ -15,6 +16,7 @@ interface MultasFiltersProps {
 export function MultasFilters({ value, onChange }: MultasFiltersProps) {
   const [local, setLocal] = useState<MultasFilter>(value)
   const { unidades } = useUnidades()
+  const { role } = useAuth()
 
   function handleStatusChange(v: string) {
     setLocal(p => ({ ...p, status: v || undefined, mes_oc: undefined, colaborador: undefined }))
@@ -65,6 +67,7 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="">Todas</SelectItem>
+              <SelectItem value="__sem_unidade__">⚠️ Sem unidade</SelectItem>
               {unidades.map(u => (
                 <SelectItem key={u.id} value={u.codigo}>{u.nome}</SelectItem>
               ))}
@@ -80,7 +83,7 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="">Todos</SelectItem>
-              {STATUS_OPTIONS.map(o => (
+              {STATUS_OPTIONS.filter(o => !(o as { adminOnly?: boolean }).adminOnly || role === 'admin').map(o => (
                 <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
               ))}
             </SelectContent>
