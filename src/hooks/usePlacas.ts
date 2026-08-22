@@ -41,15 +41,50 @@ export interface PlacaSaidaRow {
 }
 
 async function fetchSaidas(): Promise<{ rows: PlacaSaidaRow[]; periodoAtual: string }> {
-  const { data: hist } = await supabase
+  const BATCH = 1000
+
+  // Passo 1: competencia mais recente (1 linha — nunca bate limite)
+  const { data: maxRow } = await supabase
     .from('historico_placas')
-    .select('placa, unidade, competencia')
+    .select('competencia')
+    .order('competencia', { ascending: false })
+    .limit(1)
+    .single()
 
-  if (!hist || hist.length === 0) return { rows: [], periodoAtual: '' }
+  if (!maxRow) return { rows: [], periodoAtual: '' }
+  const latestComp = maxRow.competencia as string
 
-  const latestComp = hist.reduce((max, r) => (r.competencia > max ? r.competencia : max), '')
-  const ativasSet = new Set(hist.filter(r => r.competencia === latestComp).map(r => r.placa))
+  // Passo 2: placas ativas no período atual (paginado, frota pode ter >1000)
+  const ativasRaw: { placa: string }[] = []
+  for (let from = 0; ; from += BATCH) {
+    const { data } = await supabase
+      .from('historico_placas')
+      .select('placa')
+      .eq('competencia', latestComp)
+      .range(from, from + BATCH - 1)
+    if (!data || data.length === 0) break
+    ativasRaw.push(...(data as { placa: string }[]))
+    if (data.length < BATCH) break
+  }
+  const ativasSet = new Set(ativasRaw.map(r => r.placa))
 
+  // Passo 3: histórico de períodos anteriores (paginado) para identificar quem saiu
+  type HistRow = { placa: string; unidade: string; competencia: string }
+  const hist: HistRow[] = []
+  for (let from = 0; ; from += BATCH) {
+    const { data } = await supabase
+      .from('historico_placas')
+      .select('placa, unidade, competencia')
+      .neq('competencia', latestComp)
+      .range(from, from + BATCH - 1)
+    if (!data || data.length === 0) break
+    hist.push(...(data as HistRow[]))
+    if (data.length < BATCH) break
+  }
+
+  if (hist.length === 0) return { rows: [], periodoAtual: latestComp }
+
+  // Última unidade/período conhecidos de cada placa (excluindo período atual)
   const porPlaca = new Map<string, { unidade: string; competencia: string }>()
   for (const r of hist) {
     const prev = porPlaca.get(r.placa)
@@ -58,9 +93,11 @@ async function fetchSaidas(): Promise<{ rows: PlacaSaidaRow[]; periodoAtual: str
     }
   }
 
+  // Inativas = tinham histórico mas não estão no período mais recente
   const inativas = [...porPlaca.entries()].filter(([placa]) => !ativasSet.has(placa))
   if (inativas.length === 0) return { rows: [], periodoAtual: latestComp }
 
+  // Passo 4: multas pendentes das placas inativas
   const placasInativas = inativas.map(([p]) => p)
   const { data: multas } = await supabase
     .from('multas')
