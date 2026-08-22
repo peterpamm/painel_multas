@@ -282,9 +282,9 @@ export function PlacasPage() {
                   ) : saidas.length === 0 ? (
                     <div className="text-center py-12">
                       <LogOut className="h-10 w-10 mx-auto text-gray-300 dark:text-gray-600 mb-3" />
-                      <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">Nenhuma placa saiu da operação</p>
+                      <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">Nenhuma pendência encontrada</p>
                       <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">
-                        Todas as placas do histórico constam na base atual ({fmtComp(periodoAtual)})
+                        Placas que saíram da operação não têm multas pendentes para arquivar
                       </p>
                     </div>
                   ) : (

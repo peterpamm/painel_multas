@@ -120,6 +120,7 @@ async function fetchSaidas(): Promise<{ rows: PlacaSaidaRow[]; periodoAtual: str
       multasPendentes: (multasPorPlaca.get(placa) ?? []).length,
       aits: multasPorPlaca.get(placa) ?? [],
     }))
+    .filter(r => r.multasPendentes > 0)   // só exibe quem tem o que arquivar
     .sort((a, b) => b.multasPendentes - a.multasPendentes || a.placa.localeCompare(b.placa))
 
   return { rows, periodoAtual: latestComp }
