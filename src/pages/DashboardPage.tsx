@@ -2,23 +2,25 @@ import { useState } from 'react'
 import { X, Clock, DollarSign, FileText, Users, Building2, Eye } from 'lucide-react'
 import { useDashboard } from '@/hooks/useDashboard'
 import { useFarolMensal } from '@/hooks/useFarolMensal'
+import { useMotivosMultas } from '@/hooks/useMotivosMultas'
 import { useAuth } from '@/context/AuthContext'
 import { useUnidades } from '@/hooks/useUnidades'
 import { FarolMensal } from '@/components/dashboard/FarolMensal'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { MotivosMultas } from '@/components/dashboard/MotivosMultas'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/utils'
-import { STATUS_OPTIONS } from '@/lib/constants'
 
 export function DashboardPage() {
-  const { role } = useAuth()
+  const { role, unidade: userUnidade } = useAuth()
   const { unidades } = useUnidades()
   const [unidadeFilter, setUnidadeFilter] = useState('')
   const [farolCobertura, setFarolCobertura] = useState('')
   const { data, loading } = useDashboard(unidadeFilter || undefined)
   const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
+
+  const motivosUnidade = role === 'admin' ? (unidadeFilter || undefined) : (userUnidade || undefined)
+  const { data: motivosData, loading: motivosLoading } = useMotivosMultas(motivosUnidade)
 
   function getCount(status: string) {
     return data?.by_status?.find(b => b.status === status)?.count ?? 0
@@ -245,6 +247,18 @@ export function DashboardPage() {
           </div>
         )}
 
+        {/* Grade: Motivos + Farol lado a lado em telas grandes */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        {/* Multas por Motivo */}
+        <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden transition-all duration-300">
+          <div className="px-6 py-4 border-b border-white/10 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
+            <h3 className="text-base font-semibold text-white">Multas por Motivo</h3>
+            <p className="text-xs text-white/60 mt-0.5">Top 15 infrações por quantidade</p>
+          </div>
+          <MotivosMultas data={motivosData} loading={motivosLoading} unidadeFilter={motivosUnidade} />
+        </div>
+
         {/* Farol Mensal */}
         <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden transition-all duration-300">
           <div className="px-6 py-4 border-b border-white/10 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
@@ -274,6 +288,8 @@ export function DashboardPage() {
             <FarolMensal data={farolData} loading={farolLoading} />
           </div>
         </div>
+
+        </div>{/* fim grid motivos + farol */}
       </div>
     </div>
   )
