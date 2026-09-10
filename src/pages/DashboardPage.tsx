@@ -14,7 +14,14 @@ import { formatCurrency } from '@/lib/utils'
 export function DashboardPage() {
   const { role, unidade: userUnidade } = useAuth()
   const { unidades } = useUnidades()
-  const [unidadeFilter, setUnidadeFilter] = useState('')
+  const [unidadeFilter, setUnidadeFilter] = useState(
+    () => (role === 'admin' ? (localStorage.getItem('dashboard_unidade') ?? '') : '')
+  )
+
+  function handleUnidadeChange(v: string) {
+    setUnidadeFilter(v)
+    try { localStorage.setItem('dashboard_unidade', v) } catch { /* noop */ }
+  }
   const [farolCobertura, setFarolCobertura] = useState('')
   const { data, loading } = useDashboard(unidadeFilter || undefined)
   const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
@@ -49,7 +56,7 @@ export function DashboardPage() {
         {/* Filtro - sem título */}
         {role === 'admin' && (
           <div className="flex items-center gap-2 mb-6">
-            <Select value={unidadeFilter} onValueChange={setUnidadeFilter}>
+            <Select value={unidadeFilter} onValueChange={handleUnidadeChange}>
               <SelectTrigger className="w-56 h-9">
                 <SelectValue placeholder="Todas as unidades" />
               </SelectTrigger>
