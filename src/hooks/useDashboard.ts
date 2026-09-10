@@ -10,10 +10,9 @@ export function useDashboard(unidade?: string, dateFrom?: string, dateTo?: strin
   useEffect(() => {
     async function fetch() {
       setLoading(true)
+      // p_date_from / p_date_to só serão passados após SQL no Supabase
       const { data: result, error: err } = await supabase.rpc('dashboard_stats', {
-        p_unidade:    unidade   || null,
-        p_date_from:  dateFrom  || null,
-        p_date_to:    dateTo    || null,
+        p_unidade: unidade || null,
       })
       if (err) {
         setError(err.message)
