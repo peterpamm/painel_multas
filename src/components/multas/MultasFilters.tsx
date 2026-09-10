@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,9 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
   const [local, setLocal] = useState<MultasFilter>(value)
   const { unidades } = useUnidades()
   const { role } = useAuth()
+
+  // Sincroniza quando filtro externo muda (ex: navegação do Dashboard)
+  useEffect(() => { setLocal(value) }, [JSON.stringify(value)])
 
   function handleStatusChange(v: string) {
     setLocal(p => ({ ...p, status: v || undefined, mes_oc: undefined, colaborador: undefined }))
@@ -148,6 +151,22 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
             className="h-9 w-36"
           />
         </div>
+
+        {/* Chip de motivo — só aparece quando vem do Dashboard */}
+        {local.descricao && (
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-white/60 font-medium">Motivo</label>
+            <div className="flex items-center gap-1.5 h-9 px-3 rounded-md bg-white/15 border border-white/20 text-white text-sm">
+              <span className="font-mono font-semibold">{local.descricao}</span>
+              <button
+                onClick={() => setLocal(p => ({ ...p, descricao: undefined }))}
+                className="ml-1 text-white/60 hover:text-white transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-end gap-2">
           <Button onClick={apply} size="sm" className="h-9 gap-2">

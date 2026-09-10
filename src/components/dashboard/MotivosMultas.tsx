@@ -73,10 +73,9 @@ export function MotivosMultas({ data, loading, unidadeFilter }: MotivosMultasPro
             key={row.codigo}
             className="w-full text-left group"
             onClick={() => {
-              // Navega para multas filtrado pela placa (usa a descricao como busca no AIT não tem, mas podemos filtrar via a própria listagem)
               const params = new URLSearchParams()
+              params.set('descricao', row.codigo)
               if (unidadeFilter) params.set('unidade', unidadeFilter)
-              // Não há filtro direto por descricao na MultasPage, então vamos apenas navegar com info
               navigate(`/multas?${params.toString()}`)
             }}
             title={`${row.descricao} — ${row.count} multas — ${formatCurrency(row.valor)}`}

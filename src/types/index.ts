@@ -71,4 +71,5 @@ export interface MultasFilter {
   mes_oc?: string
   colaborador?: string
   cobertura_ambev?: 'paga' | 'validacao' | 'nao_paga'
+  descricao?: string   // código da infração, ex: "71850"
 }

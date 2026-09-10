@@ -22,6 +22,7 @@ function filtersFromParams(params: URLSearchParams): MultasFilter {
   if (params.get('dateTo'))     f.dateTo     = params.get('dateTo')!
   if (params.get('mes_oc'))     f.mes_oc     = params.get('mes_oc')!
   if (params.get('colaborador'))f.colaborador= params.get('colaborador')!
+  if (params.get('descricao'))  f.descricao  = params.get('descricao')!
   const cob = params.get('cobertura_ambev')
   if (cob === 'paga' || cob === 'validacao' || cob === 'nao_paga') f.cobertura_ambev = cob
   return f
@@ -37,6 +38,7 @@ function filtersToParams(filters: MultasFilter, page: number): URLSearchParams {
   if (filters.dateTo)          params.set('dateTo',          filters.dateTo)
   if (filters.mes_oc)          params.set('mes_oc',          filters.mes_oc)
   if (filters.colaborador)     params.set('colaborador',     filters.colaborador)
+  if (filters.descricao)       params.set('descricao',       filters.descricao)
   if (filters.cobertura_ambev) params.set('cobertura_ambev', filters.cobertura_ambev)
   if (page > 0)                params.set('page',            String(page))
   return params
