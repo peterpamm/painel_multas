@@ -27,7 +27,8 @@ export function DashboardPage() {
   const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
 
   const motivosUnidade = role === 'admin' ? (unidadeFilter || undefined) : (userUnidade || undefined)
-  const { data: motivosData, loading: motivosLoading } = useMotivosMultas(motivosUnidade)
+  const [motivosStatus, setMotivosStatus] = useState('')
+  const { data: motivosData, loading: motivosLoading } = useMotivosMultas(motivosUnidade, motivosStatus || undefined)
 
   function getCount(status: string) {
     return data?.by_status?.find(b => b.status === status)?.count ?? 0
@@ -260,8 +261,25 @@ export function DashboardPage() {
         {/* Multas por Motivo */}
         <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl border border-gray-200/30 dark:border-gray-700/30 shadow-xl shadow-gray-200/20 dark:shadow-black/20 overflow-hidden transition-all duration-300">
           <div className="px-6 py-4 border-b border-white/10 bg-gradient-to-r from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)]">
-            <h3 className="text-base font-semibold text-white">Multas por Motivo</h3>
-            <p className="text-xs text-white/60 mt-0.5">Top 15 infrações por quantidade</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">Multas por Motivo</h3>
+                <p className="text-xs text-white/60 mt-0.5">Top 15 infrações por quantidade</p>
+              </div>
+              <Select value={motivosStatus} onValueChange={setMotivosStatus}>
+                <SelectTrigger className="h-9 w-44 bg-white/10 border-white/20 text-white hover:bg-white/20 focus:ring-white/30">
+                  <SelectValue placeholder="Status: Todos" />
+                </SelectTrigger>
+                <SelectContent className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border border-gray-200/30 dark:border-gray-700/30">
+                  <SelectItem value="">Todos</SelectItem>
+                  <SelectItem value="pendente">Pendente</SelectItem>
+                  <SelectItem value="cobrar_ambev">Cobrar Ambev</SelectItem>
+                  <SelectItem value="cobrar_equipe">Cobrar Equipe</SelectItem>
+                  <SelectItem value="absorvida">Absorvida</SelectItem>
+                  <SelectItem value="em_analise">Em Análise</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <MotivosMultas data={motivosData} loading={motivosLoading} unidadeFilter={motivosUnidade} />
         </div>
