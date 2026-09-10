@@ -9,7 +9,7 @@ export interface MotivoRow {
   pct: number             // % sobre o total de multas
 }
 
-export function useMotivosMultas(unidade?: string, status?: string) {
+export function useMotivosMultas(unidade?: string, status?: string, dateFrom?: string, dateTo?: string) {
   const [data, setData] = useState<MotivoRow[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -27,8 +27,10 @@ export function useMotivosMultas(unidade?: string, status?: string) {
           .select('descricao, valor')
           .neq('status', 'arquivada')
           .range(from, from + BATCH - 1)
-        if (unidade) q = q.eq('unidade', unidade)
-        if (status)  q = q.eq('status', status)
+        if (unidade)   q = q.eq('unidade', unidade)
+        if (status)    q = q.eq('status', status)
+        if (dateFrom)  q = q.gte('data_infracao', dateFrom)
+        if (dateTo)    q = q.lte('data_infracao', dateTo)
         const { data: rows } = await q
         if (!rows || rows.length === 0) break
         all.push(...(rows as Row[]))
@@ -74,7 +76,7 @@ export function useMotivosMultas(unidade?: string, status?: string) {
     }
 
     run()
-  }, [unidade, status])
+  }, [unidade, status, dateFrom, dateTo])
 
   return { data, loading }
 }

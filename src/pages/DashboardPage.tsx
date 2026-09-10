@@ -23,12 +23,14 @@ export function DashboardPage() {
     try { localStorage.setItem('dashboard_unidade', v) } catch { /* noop */ }
   }
   const [farolCobertura, setFarolCobertura] = useState('')
-  const { data, loading } = useDashboard(unidadeFilter || undefined)
-  const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [motivosStatus, setMotivosStatus] = useState('')
 
   const motivosUnidade = role === 'admin' ? (unidadeFilter || undefined) : (userUnidade || undefined)
-  const [motivosStatus, setMotivosStatus] = useState('')
-  const { data: motivosData, loading: motivosLoading } = useMotivosMultas(motivosUnidade, motivosStatus || undefined)
+  const { data, loading } = useDashboard(unidadeFilter || undefined, dateFrom || undefined, dateTo || undefined)
+  const { data: farolData, loading: farolLoading } = useFarolMensal(farolCobertura || undefined, unidadeFilter || undefined)
+  const { data: motivosData, loading: motivosLoading } = useMotivosMultas(motivosUnidade, motivosStatus || undefined, dateFrom || undefined, dateTo || undefined)
 
   function getCount(status: string) {
     return data?.by_status?.find(b => b.status === status)?.count ?? 0
@@ -54,9 +56,9 @@ export function DashboardPage() {
       </div>
 
       <div className="relative z-10">
-        {/* Filtro - sem título */}
-        {role === 'admin' && (
-          <div className="flex items-center gap-2 mb-6">
+        {/* Filtro */}
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          {role === 'admin' && (
             <Select value={unidadeFilter} onValueChange={handleUnidadeChange}>
               <SelectTrigger className="w-56 h-9">
                 <SelectValue placeholder="Todas as unidades" />
@@ -68,8 +70,34 @@ export function DashboardPage() {
                 ))}
               </SelectContent>
             </Select>
+          )}
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">De</label>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={e => setDateFrom(e.target.value)}
+              className="h-9 px-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-36"
+            />
           </div>
-        )}
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">Até</label>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={e => setDateTo(e.target.value)}
+              className="h-9 px-3 text-sm rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-36"
+            />
+          </div>
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(''); setDateTo('') }}
+              className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+            >
+              × Limpar datas
+            </button>
+          )}
+        </div>
 
         {/* Cards - 4 em cima, 3 embaixo */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
