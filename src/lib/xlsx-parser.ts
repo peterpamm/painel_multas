@@ -43,9 +43,21 @@ function parseSheet(buffer: ArrayBuffer): unknown[][] {
 }
 
 function toStr(v: unknown) { return String(v ?? '').trim() }
+// Aceita número, "260,32" e "1.467,35" (formato BR)
 function toVal(v: unknown) {
-  return typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')) || 0
+  if (typeof v === 'number') return v
+  const s = toStr(v)
+  const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s
+  return parseFloat(normalized) || 0
 }
+
+// Exports novos do Smartech trazem a data como texto "DD/MM/AAAA" (new Date() leria como MM/DD)
+function toISODate(v: unknown): string | null {
+  const m = toStr(v).match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : excelSerialToISO(v)
+}
+
+function isSim(v: unknown) { return toStr(v).toUpperCase() === 'SIM' }
 
 // Remove acentos e normaliza maiúsculas — torna a comparação de nome de coluna resistente
 // a "MUNICÍPIO" vs "MUNICIPIO", "ORIGINÁRIA" vs "ORIGINARIA", etc.
@@ -59,9 +71,13 @@ function normalizeHeader(s: unknown): string {
 
 function buildHeaderIndex(headerRow: unknown[]): Record<string, number> {
   const map: Record<string, number> = {}
+  const seen: Record<string, number> = {}
   headerRow.forEach((h, i) => {
     const key = normalizeHeader(h)
-    if (key) map[key] = i
+    if (!key) return
+    seen[key] = (seen[key] ?? 0) + 1
+    map[`${key}#${seen[key]}`] = i // N-ésima ocorrência (cabeçalhos repetidos)
+    map[key] = i                   // sem sufixo: última ocorrência
   })
   return map
 }
@@ -81,6 +97,14 @@ function resolveColumns<T extends Record<string, string>>(
     throw new Error(`Coluna(s) não encontrada(s) no arquivo: ${missing.join(', ')}`)
   }
   return resolved
+}
+
+// O layout novo separa código e descrição; mantemos "CODIGO - Descrição" (formato usado pelo painel
+// para agrupar motivos, filtrar por código e consultar a cobertura Ambev)
+function buildDescricao(codigo: unknown, descricao: unknown): string {
+  const cod = toStr(codigo)
+  const desc = toStr(descricao)
+  return cod && desc ? `${cod} - ${desc}` : desc || cod
 }
 
 async function parseInfracoesXlsx(
@@ -106,13 +130,13 @@ async function parseInfracoesXlsx(
       ait,
       unidade:        null, // determinado via historico_placas
       placa:          toStr(r[C.PLACA]).toUpperCase(),
-      data_infracao:  excelSerialToISO(r[C.DATA]),
+      data_infracao:  toISODate(r[C.DATA]),
       valor:          toVal(r[C.VALOR]),
-      descricao:      toStr(r[C.DESCRICAO]),
+      descricao:      buildDescricao(r[C.CODIGO], r[C.DESCRICAO]),
       municipio:      toStr(r[C.MUNICIPIO]),
       uf:             toStr(r[C.UF]),
       local_infracao: toStr(r[C.LOCAL]),
-      pago:           toStr(r[C.PAGO]).toUpperCase() === 'SIM',
+      pago:           isSim(r[C.PAGO]) || isSim(r[C.PAGO_CONF]),
       url_boleto:     toStr(r[C.URL_BOLETO]) || null,
       url_np:         toStr(r[C.URL_NP]) || null,
       originaria:     toStr(r[C.ORIGINARIA]) || null,

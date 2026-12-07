@@ -58,23 +58,13 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
     if (codigo) {
       // Regra específica da unidade tem prioridade sobre a global
       if (m.unidade) {
-        const { data: regraUnidade } = await supabase
-          .from('regras_ambev_unidade')
-          .select('validacao')
-          .eq('codigo', codigo)
-          .eq('unidade', m.unidade)
-          .maybeSingle()
+        const regraUnidade = await buscarValidacao('regras_ambev_unidade', codigo, m.unidade)
         if (regraUnidade) {
-          setCoberturaAmbev(regraUnidade.validacao)
+          setCoberturaAmbev(regraUnidade)
           return
         }
       }
-      const { data: cod } = await supabase
-        .from('codigos_ambev')
-        .select('validacao')
-        .eq('codigo', codigo)
-        .maybeSingle()
-      setCoberturaAmbev(cod ? cod.validacao : 'nao_cobre')
+      setCoberturaAmbev((await buscarValidacao('codigos_ambev', codigo)) ?? 'nao_cobre')
     } else {
       setCoberturaAmbev('nao_cobre')
     }
@@ -324,4 +314,25 @@ export function MultaDetailPanel({ ait, onClose, onUpdated }: MultaDetailPanelPr
       )}
     </div>
   )
+}
+
+// Busca a validação pelo código exato. O Smartech passou a exportar o código com 4 dígitos
+// (antes 5, com desdobramento): se não houver exato, tenta o prefixo, mas só vale
+// quando todas as regras que começam com ele têm a mesma validação.
+async function buscarValidacao(
+  tabela: 'regras_ambev_unidade' | 'codigos_ambev',
+  codigo: string,
+  unidade?: string,
+): Promise<string | null> {
+  const base = () => {
+    const q = supabase.from(tabela).select('validacao')
+    return unidade ? q.eq('unidade', unidade) : q
+  }
+  const { data: exato } = await base().eq('codigo', codigo).limit(1)
+  if (exato && exato.length > 0) return exato[0].validacao
+  if (codigo.length !== 4) return null
+
+  const { data: prefixo } = await base().like('codigo', `${codigo}%`)
+  const valores = new Set((prefixo ?? []).map(r => r.validacao))
+  return valores.size === 1 ? [...valores][0] : null
 }
