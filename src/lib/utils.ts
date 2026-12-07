@@ -24,6 +24,16 @@ export function getCurrentMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
+// Primeiro e último dia do mês atual (YYYY-MM-DD, data local)
+export function getCurrentMonthRange(): { dateFrom: string; dateTo: string } {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = d.getMonth()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const lastDay = new Date(y, m + 1, 0).getDate()
+  return { dateFrom: `${y}-${pad(m + 1)}-01`, dateTo: `${y}-${pad(m + 1)}-${pad(lastDay)}` }
+}
+
 const MESES_EXTENSO = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',

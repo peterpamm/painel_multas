@@ -137,10 +137,9 @@ export function LoginPage() {
           </form>
 
           <div className="pt-6 border-t border-gray-700/50">
-            <div className="text-center space-y-2">
-              <p className="text-xs text-gray-500">
-                © 2024 Painel Multas
-              </p>
+            <div className="text-center space-y-1">
+              <p className="text-xs text-gray-500">© 2026 Painel Multas</p>
+              <p className="text-xs text-gray-600">Desenvolvido por Pâmela Teixeira</p>
             </div>
           </div>
         </CardContent>

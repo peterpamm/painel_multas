@@ -19,6 +19,7 @@ export function exportMultasToXlsx(rows: Multa[], filename = 'multas.xlsx') {
     'Desconto SNE': m.desconto_sne ?? '',
     Originária: m.originaria ?? '',
     Pago: m.pago ? 'Sim' : 'Não',
+    'Motorista (Checklist)': m.motorista_sugerido ?? '',
   }))
 
   const ws = XLSX.utils.json_to_sheet(data)

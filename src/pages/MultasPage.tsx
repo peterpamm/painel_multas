@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { useMultas, fetchAllMultas } from '@/hooks/useMultas'
@@ -8,6 +8,7 @@ import { MultaDetailPanel } from '@/components/multas/MultaDetailPanel'
 import { BulkTratativaPanel } from '@/components/multas/BulkTratativaPanel'
 import { Button } from '@/components/ui/button'
 import { exportMultasToXlsx } from '@/lib/export-xlsx'
+import { getCurrentMonthRange } from '@/lib/utils'
 import { Toaster } from '@/components/ui/toaster'
 import { useToast } from '@/components/ui/use-toast'
 import type { MultasFilter } from '@/types'
@@ -65,7 +66,22 @@ export function MultasPage() {
   const page = parseInt(searchParams.get('page') ?? '0', 10)
   const selectedAit = searchParams.get('selected')
 
-  const { data, total, loading, refetch } = useMultas(filters, page)
+  // Entrada sem nenhum filtro (ex: menu lateral) → abre já no mês atual para reduzir o volume de busca.
+  // Links que já trazem filtros (Dashboard, Placas) são respeitados como vieram.
+  const [ready, setReady] = useState(() => Object.keys(filtersFromParams(searchParams)).length > 0)
+  useEffect(() => {
+    if (ready) return
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      const { dateFrom, dateTo } = getCurrentMonthRange()
+      next.set('dateFrom', dateFrom)
+      next.set('dateTo', dateTo)
+      return next
+    }, { replace: true })
+    setReady(true)
+  }, [])
+
+  const { data, total, loading, refetch } = useMultas(filters, page, ready)
 
   function handleFiltersChange(f: MultasFilter) {
     const params = filtersToParams(f, 0)

@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { STATUS_OPTIONS } from '@/lib/constants'
 import { useUnidades } from '@/hooks/useUnidades'
 import { useAuth } from '@/context/AuthContext'
+import { getCurrentMonthRange } from '@/lib/utils'
 import type { MultasFilter } from '@/types'
 
 interface MultasFiltersProps {
@@ -31,13 +32,15 @@ export function MultasFilters({ value, onChange }: MultasFiltersProps) {
 
   function apply() { onChange(local) }
 
+  // "Limpar" volta ao padrão (mês atual). Para ver outros períodos, ajuste/esvazie as datas e clique em Filtrar.
   function clear() {
-    const empty: MultasFilter = {}
-    setLocal(empty)
-    onChange(empty)
+    const reset: MultasFilter = getCurrentMonthRange()
+    setLocal(reset)
+    onChange(reset)
   }
 
-  const hasFilters = Object.values(local).some(v => !!v)
+  const hasFilters = Object.entries(local).some(([k, v]) => !!v && k !== 'dateFrom' && k !== 'dateTo') ||
+    local.dateFrom !== getCurrentMonthRange().dateFrom || local.dateTo !== getCurrentMonthRange().dateTo
 
   return (
     <div className="rounded-xl border border-[hsl(222,45%,14%)] bg-gradient-to-br from-[hsl(222,45%,20%)] to-[hsl(222,35%,30%)] dark:from-[hsl(224,28%,14%)] dark:to-[hsl(224,22%,20%)] dark:border-sidebar-border p-4">

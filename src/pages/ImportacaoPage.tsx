@@ -24,6 +24,8 @@ interface Summary { arquivo: string; novas?: number; ignoradas?: number; importa
 const BATCH_SIZE = 200
 const DATA_CORTE = '2026-05-01'
 
+const normUnidade = (s: string) => s.trim().toUpperCase()
+
 const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']
 function labelCompetencia(comp: string) {
   const [y, m] = comp.split('-')
@@ -41,18 +43,26 @@ export function ImportacaoPage() {
   const [skippedParse, setSkippedParse] = useState(0)
   const [placasRows, setPlacasRows] = useState<ParsedPlacaRow[]>([])
   const [placasCompetencia, setPlacasCompetencia] = useState('')
+  const [placasIgnoradas, setPlacasIgnoradas] = useState<{ total: number; unidades: string[] }>({ total: 0, unidades: [] })
   const [codRows, setCodRows] = useState<ParsedCodAmbev[]>([])
   const [checklistMap, setChecklistMap] = useState<Map<string, string>>(new Map())
   const [checklistTotal, setChecklistTotal] = useState(0)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [progress, setProgress] = useState(0)
   const [unidades, setUnidades] = useState<Unidade[]>([])
+  const [lastKnownUnits, setLastKnownUnits] = useState<Map<string, { unidade: string; competencia: string }>>(new Map())
 
   useEffect(() => {
     supabase.from('unidades').select('*').order('nome').then(({ data }) => {
       setUnidades((data as Unidade[]) ?? [])
     })
   }, [])
+
+  // Só unidades cadastradas em Administração > Unidades entram no painel (normalizado → código canônico)
+  const codigoPorNorm = useMemo(
+    () => new Map(unidades.map(u => [normUnidade(u.codigo), u.codigo])),
+    [unidades]
+  )
 
   function handleTipoChange(t: Tipo) {
     setTipo(t)
@@ -110,8 +120,25 @@ export function ImportacaoPage() {
         return { ...r, unidade: comp ? (lookup.get(`${r.placa}|${comp}`) ?? null) : null }
       })
 
+      // Buscar última unidade conhecida para placas sem unidade no período atual
+      const semUnidade = [...new Set(withUnidade.filter(r => !r.unidade).map(r => r.placa))]
+      const lastKnownMap = new Map<string, { unidade: string; competencia: string }>()
+      if (semUnidade.length > 0) {
+        const { data: hist } = await supabase
+          .from('historico_placas')
+          .select('placa, unidade, competencia')
+          .in('placa', semUnidade)
+          .order('competencia', { ascending: false })
+        for (const h of (hist ?? [])) {
+          if (!lastKnownMap.has(h.placa)) {
+            lastKnownMap.set(h.placa, { unidade: h.unidade, competencia: h.competencia })
+          }
+        }
+      }
+
       setRows(withUnidade)
       setSkippedParse(result.skipped)
+      setLastKnownUnits(lastKnownMap)
       setAssignments({})
       setStage('review')
     } catch (err) {
@@ -128,15 +155,43 @@ export function ImportacaoPage() {
     [rows]
   )
 
-  const rowsToImport = useMemo(() => rows
-    .filter(r => !r.data_infracao || r.data_infracao >= DATA_CORTE)
-    .map(r => {
-      if (r.unidade) return r
-      const a = assignments[r.placa]
-      if (!a || a === 'exclude') return null
-      return { ...r, unidade: a }
-    })
-    .filter(Boolean) as ParsedMulta[], [rows, assignments])
+  // Detecta AITs que aparecem mais de uma vez no arquivo
+  const duplicateAits = useMemo(() => {
+    const count = new Map<string, number>()
+    for (const r of rows) count.set(r.ait, (count.get(r.ait) ?? 0) + 1)
+    return [...count.entries()].filter(([, n]) => n > 1).map(([ait, n]) => ({ ait, ocorrencias: n }))
+  }, [rows])
+
+  const rowsToImportInfo = useMemo(() => {
+    const mapped = rows
+      .filter(r => !r.data_infracao || r.data_infracao >= DATA_CORTE)
+      .map(r => {
+        // Se o usuário marcou explicitamente como "não pertence" → excluir
+        if (assignments[r.placa] === 'exclude') return null
+        // Se o usuário atribuiu uma unidade manualmente → usar ela
+        if (assignments[r.placa]) return { ...r, unidade: assignments[r.placa] }
+        // Caso contrário, importa com a unidade que veio do histórico (pode ser null)
+        return r
+      })
+      .filter(Boolean) as ParsedMulta[]
+
+    // Descarta unidades não cadastradas (mantém as sem unidade, que seguem para revisão) e padroniza o código
+    const cadastradas: ParsedMulta[] = []
+    let naoCadastradas = 0
+    for (const r of mapped) {
+      if (!r.unidade) { cadastradas.push(r); continue }
+      const codigo = codigoPorNorm.get(normUnidade(r.unidade))
+      if (codigo) cadastradas.push({ ...r, unidade: codigo })
+      else naoCadastradas++
+    }
+
+    // Deduplicar por AIT para não causar erro no upsert (ON CONFLICT cannot affect a row twice)
+    const seen = new Map<string, ParsedMulta>()
+    for (const r of cadastradas) seen.set(r.ait, r)
+    return { list: [...seen.values()], naoCadastradas }
+  }, [rows, assignments, codigoPorNorm])
+
+  const rowsToImport = rowsToImportInfo.list
 
   async function handleImportMultas() {
     if (!user || rowsToImport.length === 0) return
@@ -162,7 +217,8 @@ export function ImportacaoPage() {
       const novas = (after ?? 0) - (before ?? 0)
       await supabase.from('importacoes').update({ novas, ignoradas: rowsToImport.length - novas }).eq('id', imp.id)
 
-      setSummary({ arquivo: mainFile!.name, novas, ignoradas: rowsToImport.length - novas })
+      const semUnidade = rowsToImport.filter(r => !r.unidade).length
+      setSummary({ arquivo: mainFile!.name, novas, ignoradas: rowsToImport.length - novas, unmatched: semUnidade })
       setStage('done')
     } catch (err) {
       toast({ title: 'Erro na importação', description: String(err), variant: 'destructive' })
@@ -180,8 +236,21 @@ export function ImportacaoPage() {
         toast({ title: 'Nome inválido', description: 'Use o padrão placas_MM_AAAA.xlsx', variant: 'destructive' })
         return
       }
+      if (codigoPorNorm.size === 0) {
+        toast({ title: 'Nenhuma unidade cadastrada', description: 'Cadastre as unidades em Administração > Unidades antes de importar placas.', variant: 'destructive' })
+        return
+      }
       const result = await parsePlacasXlsx(mainFile, comp)
-      setPlacasRows(result)
+      const cadastradas: ParsedPlacaRow[] = []
+      const naoCadastradas = new Set<string>()
+      let ignoradas = 0
+      for (const r of result) {
+        const codigo = codigoPorNorm.get(normUnidade(r.unidade))
+        if (codigo) cadastradas.push({ ...r, unidade: codigo })
+        else { ignoradas++; naoCadastradas.add(r.unidade) }
+      }
+      setPlacasRows(cadastradas)
+      setPlacasIgnoradas({ total: ignoradas, unidades: [...naoCadastradas].sort() })
       setPlacasCompetencia(comp)
       setStage('preview')
     } catch (err) {
@@ -508,6 +577,11 @@ export function ImportacaoPage() {
                 <span className="text-gray-500 dark:text-gray-400">Placas encontradas</span>
                 <span className="font-semibold text-gray-900 dark:text-white">{placasRows.length}</span>
               </div>
+              {placasIgnoradas.total > 0 && (
+                <div className="text-xs text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-lg p-3 border border-orange-200/30 dark:border-orange-800/30">
+                  {placasIgnoradas.total} placa(s) de unidade(s) não cadastrada(s) serão ignoradas: {placasIgnoradas.unidades.join(', ')}
+                </div>
+              )}
             </div>
           </div>
           <div className="flex gap-3 mt-4">
@@ -561,7 +635,46 @@ export function ImportacaoPage() {
             {skippedParse > 0 && (
               <span className="text-gray-400 dark:text-gray-500">{skippedParse} sem AIT ignorados</span>
             )}
+            {rowsToImportInfo.naoCadastradas > 0 && (
+              <span className="text-gray-400 dark:text-gray-500">
+                {rowsToImportInfo.naoCadastradas} de unidades não cadastradas serão ignoradas
+              </span>
+            )}
           </div>
+
+          {duplicateAits.length > 0 && (
+            <div className="bg-yellow-50/80 dark:bg-yellow-950/30 backdrop-blur-sm rounded-2xl border border-yellow-200/50 dark:border-yellow-800/30 p-4 shadow-lg shadow-yellow-200/20 dark:shadow-yellow-900/20 mb-4">
+              <div className="flex items-start gap-3 mb-3">
+                <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-sm font-semibold text-yellow-700 dark:text-yellow-300">
+                    {duplicateAits.length} AIT(s) duplicado(s) no arquivo
+                  </div>
+                  <div className="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">
+                    Apenas a última ocorrência de cada AIT será importada. Verifique se as linhas abaixo estão corretas na planilha.
+                  </div>
+                </div>
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-yellow-200/40 dark:border-yellow-800/30">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-yellow-100/60 dark:bg-yellow-900/30">
+                      <th className="text-left px-3 py-2 font-semibold text-yellow-800 dark:text-yellow-300">AIT</th>
+                      <th className="text-center px-3 py-2 font-semibold text-yellow-800 dark:text-yellow-300">Ocorrências no arquivo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {duplicateAits.map(({ ait, ocorrencias }) => (
+                      <tr key={ait} className="border-t border-yellow-200/40 dark:border-yellow-800/30">
+                        <td className="px-3 py-1.5 font-mono text-yellow-900 dark:text-yellow-200">{ait}</td>
+                        <td className="px-3 py-1.5 text-center text-yellow-700 dark:text-yellow-400">{ocorrencias}×</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {unidentified.length > 0 ? (
             <div className="space-y-3">
@@ -575,6 +688,7 @@ export function ImportacaoPage() {
                   unidades={unidades}
                   assignments={assignments}
                   onAssign={handleAssign}
+                  lastKnownUnits={lastKnownUnits}
                 />
               </div>
             </div>
@@ -584,9 +698,14 @@ export function ImportacaoPage() {
             </div>
           )}
 
-          <div className="flex gap-3 mt-6">
+          <div className="flex gap-3 mt-6 flex-wrap">
             <Button onClick={handleImportMultas} disabled={rowsToImport.length === 0}>
-              Confirmar importação ({rowsToImport.length} registros válidos)
+              Confirmar importação ({rowsToImport.length} registros)
+              {rowsToImport.filter(r => !r.unidade).length > 0 && (
+                <span className="ml-1.5 opacity-75 text-xs">
+                  · {rowsToImport.filter(r => !r.unidade).length} sem unidade
+                </span>
+              )}
             </Button>
             <Button variant="outline" onClick={() => setStage('idle')} className="border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700/50">
               Cancelar

@@ -88,7 +88,12 @@ export function MultasTable({
                     </TableCell>
                     <TableCell className="font-mono text-xs">{multa.ait}</TableCell>
                     <TableCell className="font-mono">{multa.placa}</TableCell>
-                    <TableCell className="max-w-[200px] truncate text-sm">{multa.unidade ?? '—'}</TableCell>
+                    <TableCell className="max-w-[200px] truncate text-sm">
+                      {multa.unidade
+                        ? multa.unidade
+                        : <span className="text-orange-500 dark:text-orange-400 font-medium text-xs">⚠ Sem unidade</span>
+                      }
+                    </TableCell>
                     <TableCell>{formatDate(multa.data_infracao)}</TableCell>
                     <TableCell>{formatCurrency(multa.valor)}</TableCell>
                     <TableCell><StatusBadge status={multa.status} /></TableCell>

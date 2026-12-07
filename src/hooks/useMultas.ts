@@ -35,7 +35,8 @@ async function resolveAitFilter(filters: MultasFilter): Promise<string[] | null>
 function applyFilters(q: any, filters: MultasFilter, aitFilter: string[] | null) {
   if (filters.status === 'arquivada') q = q.eq('status', 'arquivada')
   else if (filters.status) q = q.eq('status', filters.status).neq('status', 'arquivada')
-  else q = q.neq('status', 'arquivada')
+  // Busca por AIT específica: mostra arquivadas também (o usuário quer ver o que foi feito)
+  else if (!filters.ait) q = q.neq('status', 'arquivada')
   if (filters.unidade === '__sem_unidade__') q = q.is('unidade', null)
   else if (filters.unidade) q = q.eq('unidade', filters.unidade)
   if (filters.descricao) q = q.ilike('descricao', `${filters.descricao}%`)
@@ -47,13 +48,14 @@ function applyFilters(q: any, filters: MultasFilter, aitFilter: string[] | null)
   return q
 }
 
-export function useMultas(filters: MultasFilter, page: number) {
+export function useMultas(filters: MultasFilter, page: number, enabled = true) {
   const [data, setData] = useState<Multa[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetch = useCallback(async () => {
+    if (!enabled) return
     setLoading(true)
     setError(null)
 
@@ -76,7 +78,7 @@ export function useMultas(filters: MultasFilter, page: number) {
       setTotal(count ?? 0)
     }
     setLoading(false)
-  }, [filters, page])
+  }, [filters, page, enabled])
 
   useEffect(() => { fetch() }, [fetch])
 

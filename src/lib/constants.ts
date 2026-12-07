@@ -2,8 +2,9 @@ export const STATUS_OPTIONS = [
   { value: 'pendente',       label: 'Pendente',        color: 'yellow'  },
   { value: 'cobrar_ambev',   label: 'Cobrar Ambev',    color: 'blue'    },
   { value: 'cobrar_equipe',  label: 'Cobrar Equipe',   color: 'orange'  },
-  { value: 'absorvida',      label: 'Absorvida',       color: 'green'   },
+  { value: 'absorvida',      label: 'Absorvida',       color: 'red'     },
   { value: 'em_analise',     label: 'Em Análise',      color: 'purple'  },
+  { value: 'cobrar_frete',   label: 'Cobrar Frete',    color: 'teal'   },
   { value: 'arquivada',      label: 'Arquivada',       color: 'gray', adminOnly: true },
 ] as const
 

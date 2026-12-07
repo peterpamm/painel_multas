@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Users, Building2, Shield, Settings } from 'lucide-react'
+import { Plus, Trash2, Users, Building2, Shield, Settings, Pencil, Check, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +39,10 @@ export function AdministracaoPage() {
   const [openUser, setOpenUser] = useState(false)
   const [savingUser, setSavingUser] = useState(false)
 
+  const [editingUnidadeId, setEditingUnidadeId] = useState<string | null>(null)
+  const [editingUnidadeNome, setEditingUnidadeNome] = useState('')
+  const [savingUnidade, setSavingUnidade] = useState(false)
+
   const [regras, setRegras] = useState<RegraAmbev[]>([])
   const [regraCodigo, setRegraCodigo] = useState('')
   const [regraUnidade, setRegraUnidade] = useState('')
@@ -73,6 +77,31 @@ export function AdministracaoPage() {
       setOpenUnidade(false)
       loadUnidades()
       toast({ title: 'Unidade criada com sucesso' })
+    }
+  }
+
+  function startEditUnidade(u: Unidade) {
+    setEditingUnidadeId(u.id)
+    setEditingUnidadeNome(u.nome)
+  }
+
+  function cancelEditUnidade() {
+    setEditingUnidadeId(null)
+    setEditingUnidadeNome('')
+  }
+
+  async function handleSaveUnidade(id: string) {
+    const nome = editingUnidadeNome.trim()
+    if (!nome) return
+    setSavingUnidade(true)
+    const { error } = await supabase.from('unidades').update({ nome }).eq('id', id)
+    setSavingUnidade(false)
+    if (error) {
+      toast({ title: 'Erro ao salvar', description: error.message, variant: 'destructive' })
+    } else {
+      cancelEditUnidade()
+      loadUnidades()
+      toast({ title: 'Nome atualizado com sucesso' })
     }
   }
 
@@ -227,26 +256,79 @@ export function AdministracaoPage() {
                       <TableRow className="bg-gray-50/50 dark:bg-gray-700/30 hover:bg-transparent border-b border-gray-200/30 dark:border-gray-700/30">
                         <TableHead className="text-xs font-semibold text-gray-600 dark:text-gray-300 py-3">Nome</TableHead>
                         <TableHead className="text-xs font-semibold text-gray-600 dark:text-gray-300 py-3">Código</TableHead>
-                        <TableHead className="w-10 text-xs font-semibold text-gray-600 dark:text-gray-300 py-3" />
+                        <TableHead className="w-24 text-xs font-semibold text-gray-600 dark:text-gray-300 py-3" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {unidades.map(u => (
-                        <TableRow key={u.id} className="border-b border-gray-200/30 dark:border-gray-700/30 hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                          <TableCell className="text-gray-900 dark:text-white py-3">{u.nome}</TableCell>
-                          <TableCell className="font-mono text-xs text-gray-500 dark:text-gray-400 py-3">{u.codigo}</TableCell>
-                          <TableCell className="py-3">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/30 transition-colors" 
-                              onClick={() => handleDeleteUnidade(u.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {unidades.map(u => {
+                        const isEditing = editingUnidadeId === u.id
+                        return (
+                          <TableRow key={u.id} className="border-b border-gray-200/30 dark:border-gray-700/30 hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
+                            <TableCell className="py-2">
+                              {isEditing ? (
+                                <Input
+                                  value={editingUnidadeNome}
+                                  onChange={e => setEditingUnidadeNome(e.target.value)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter') handleSaveUnidade(u.id)
+                                    if (e.key === 'Escape') cancelEditUnidade()
+                                  }}
+                                  autoFocus
+                                  className="h-8 text-sm bg-white/70 dark:bg-gray-800/70 border-blue-300 dark:border-blue-600 focus:ring-2 focus:ring-blue-500/30"
+                                />
+                              ) : (
+                                <span className="text-gray-900 dark:text-white">{u.nome}</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-gray-500 dark:text-gray-400 py-2">{u.codigo}</TableCell>
+                            <TableCell className="py-2">
+                              <div className="flex items-center gap-1 justify-end">
+                                {isEditing ? (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
+                                      onClick={() => handleSaveUnidade(u.id)}
+                                      disabled={savingUnidade}
+                                    >
+                                      <Check className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-gray-400 hover:text-gray-600 hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors"
+                                      onClick={cancelEditUnidade}
+                                      disabled={savingUnidade}
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 transition-colors"
+                                      onClick={() => startEditUnidade(u)}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/30 transition-colors"
+                                      onClick={() => handleDeleteUnidade(u.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 </div>
